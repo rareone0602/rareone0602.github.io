@@ -1,0 +1,87 @@
+/* Page-specific styles for rareone0602.github.io. The paper, the face, the tokens and every mark
+   come from the published house kit (phy.css); this file only lays out the CV's entries on the
+   kit's rules. Every block is a whole number of rules (--L) tall. */
+
+/* The intro keeps to the writing column rather than the header's full width. */
+.intro { max-width: 42em; }
+
+/* The contact line sits on the rule under the intro, in the kit's small print. */
+header .contact { position: relative; top: var(--sit); min-height: var(--L); margin-top: 0; }
+
+/* The contents line leads straight into the first heading, as the kit's .meta does. */
+.doc > nav + * { margin-top: 0; }
+
+/* The footer keeps to the writing column. */
+body > footer ul { max-width: 756px; }
+
+/* Sections: one blank rule between blocks, none after a heading. */
+.doc section > * + * { margin-top: var(--L); }
+.doc section > h2 + * { margin-top: 0; }
+
+/* Small print inside the writing: authors, venues, dates, places and advisers. */
+.small, .when, .where, .note-line, .facts dt { font-size: 15px; color: var(--ink-2); }
+.small strong { color: var(--ink); }
+
+/* Publications: title, authors and venue each take one rule (more if they wrap). */
+.doc .pubs > li + li { margin-top: var(--L); }
+
+/* Education and experience: the CV's two-column entry, with dates and places on the right. */
+.doc .entries { list-style: none; padding: 0; }
+.doc .entries > li + li { margin-top: var(--L); }
+.entries > li {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 1.4em;
+  grid-template-areas: "what when" "sub where" "note note";
+}
+.entries .what { grid-area: what; }
+.entries .when { grid-area: when; text-align: right; white-space: nowrap; }
+.entries .sub { grid-area: sub; color: var(--ink-2); }
+.entries .where { grid-area: where; text-align: right; white-space: nowrap; }
+.entries .note-line { grid-area: note; }
+
+/* Service, competitions and skills: a label column and a value column. */
+.facts { display: grid; grid-template-columns: 9em minmax(0, 1fr); column-gap: 1.4em; }
+.facts dd { margin: 0; }
+
+.print-only { display: none; }
+
+/* A hyphenated name never breaks at its hyphen. */
+.nw { white-space: nowrap; }
+
+@media (max-width: 720px) {
+  /* On a phone an entry stacks: the name, the degree or employer, then the dates and place
+     on one small-print line, separated by a dot. */
+  .entries > li { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "what what" "sub sub" "when where" "note note"; }
+  .entries > li { column-gap: 0; }
+  .entries .when, .entries .where { text-align: left; }
+  .entries .where { white-space: normal; }
+  /* The title may wrap rather than overflow when a reader enlarges letter or word spacing. */
+  h1 { white-space: normal; height: auto; min-height: calc(var(--L) * 2); }
+  /* A venue's links and badge take their own rule rather than wrapping after a dot. */
+  .pubs .tail { display: block; }
+  .pubs .tail .sep { display: none; }
+  .entries .where::before { content: '\b7'; content: '\b7' / ''; display: inline-block; width: 1.4em; text-align: center; }
+  .facts { display: block; }
+}
+
+/* Print: the kit already drops the rules, the margin line and the tooth; this tightens the
+   type so that the page prints as a two-page CV on A4 or letter. */
+@media print {
+  @page { margin: 14mm 16mm; }
+  :root { --L: 16pt; --column-left: 0px; --column-right: 0px; }
+  body { font-size: 10pt; }
+  main, body > header { padding: 0; }
+  h1 { filter: none; transform: none; font-size: 26pt; height: calc(var(--L) * 2); line-height: calc(var(--L) * 2); top: calc(var(--sit) + var(--L) / 2); }
+  .intro { font-size: 11.5pt; max-width: none; }
+  header > .intro { margin-top: 0; }
+  .doc { --lift: calc(var(--L) / 2 - 1px - .35 * 10pt); margin-top: var(--L); max-width: none; }
+  .doc h2 { font-size: 15pt; line-height: calc(var(--L) * 1.5); top: calc(var(--sit) + var(--L) / 4 - var(--lift)); break-after: avoid; }
+  .small, .when, .where, .note-line, .facts dt, .meta, footer { font-size: 8.5pt; }
+  .doc ol > li::before { font-size: 11pt; }
+  .doc li, .facts { break-inside: avoid; }
+  .doc > nav { display: none; }  /* The contents line is for the screen. */
+  section:has(> #education, > #experience, > #service) { break-inside: avoid; }
+  a[data-print-url]::after { content: " " attr(href); }
+  footer { margin-top: var(--L); padding-bottom: 0; }
+  footer ul { display: none; }
+  .print-only { display: block; margin: 0; }
+}

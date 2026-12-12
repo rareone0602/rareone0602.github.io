@@ -1,0 +1,21 @@
+<!doctype html>
+<!-- Source of og.png, the 1200x630 link preview: the page's own paper and the name alone,
+     large. tools/render.sh draws it with headless Chrome. -->
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="light">
+<link rel="stylesheet" href="/phy_friends/lib/style/site/phy.css">
+<style>
+  :root { --L: 42px; --margin-x: 120px; --band: 3; }
+  html, body { width: 1200px; height: 630px; overflow: hidden; }
+  body { min-height: 0; }
+  .name { position: absolute; left: 170px; top: 216px; margin: 0; font: 300 150px/1 var(--face); --hand: 50;
+    color: var(--ink); filter: url(#graphite); transform: rotate(-1deg); transform-origin: 0 100%; white-space: nowrap; }
+</style>
+</head>
+<body>
+<script src="/phy_friends/lib/style/site/graphite.js"></script>
+<p class="name">Po-Hung Yeh</p>
+</body>
+</html>
