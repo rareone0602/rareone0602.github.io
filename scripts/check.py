@@ -57,7 +57,7 @@ PROJECTS = [
       ("https://rareone0602.github.io/Demon_page/", "project page")]),
     ("Differentiable shadow estimation", "Code for the BMVC 2023 paper; the core module is released",
      [("https://github.com/rareone0602/BMVC-shadow", "code")]),
-    ("House style", "The style guide this page is set in: one hand-drawn typeface, paper and graphite",
+    ("House style", "The style guide this page is set in: Shantell Sans on lined paper, in graphite",
      [("https://raw.githubusercontent.com/rareone0602/phy_friends/main/STYLE.md", "STYLE.md")]),
 ]
 ALLOWED_EXTERNAL |= {url for _, _, links in PROJECTS for url, _ in links}
