@@ -22,8 +22,10 @@ body > footer ul { max-width: 756px; }
 .small, .when, .where, .note-line, .facts dt { font-size: 15px; color: var(--ink-2); }
 .small strong { color: var(--ink); }
 
-/* Publications: title, authors and venue each take one rule (more if they wrap). */
-.doc .pubs > li + li { margin-top: var(--L); }
+/* Publications: title, authors and venue each take one rule (more if they wrap). Projects
+   follow the same pattern with a title and one line. */
+.doc .pubs > li + li, .doc .projects > li + li { margin-top: var(--L); }
+.doc .projects { list-style: none; padding: 0; }
 
 /* Education and experience: the CV's two-column entry, with dates and places on the right. */
 .doc .entries { list-style: none; padding: 0; }
@@ -52,13 +54,14 @@ body > footer ul { max-width: 756px; }
      on one small-print line, separated by a dot. */
   .entries > li { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "what what" "sub sub" "when where" "note note"; }
   .entries > li { column-gap: 0; }
+  .doc .pubs { padding-left: 1.4em; }  /* Room for the hand-lettered numbers beside the titles. */
   .entries .when, .entries .where { text-align: left; }
   .entries .where { white-space: normal; }
   /* The title may wrap rather than overflow when a reader enlarges letter or word spacing. */
   h1 { white-space: normal; height: auto; min-height: calc(var(--L) * 2); }
   /* A venue's links and badge take their own rule rather than wrapping after a dot. */
-  .pubs .tail { display: block; }
-  .pubs .tail .sep { display: none; }
+  :is(.pubs, .projects) .tail { display: block; }
+  :is(.pubs, .projects) .tail .sep { display: none; }
   .entries .where::before { content: '\b7'; content: '\b7' / ''; display: inline-block; width: 1.4em; text-align: center; }
   .facts { display: block; }
 }
@@ -79,7 +82,7 @@ body > footer ul { max-width: 756px; }
   .doc ol > li::before { font-size: 11pt; }
   .doc li, .facts { break-inside: avoid; }
   .doc > nav { display: none; }  /* The contents line is for the screen. */
-  section:has(> #education, > #experience, > #service) { break-inside: avoid; }
+  section:has(> #projects, > #education, > #experience, > #service) { break-inside: avoid; }
   a[data-print-url]::after { content: " " attr(href); }
   footer { margin-top: var(--L); padding-bottom: 0; }
   footer ul { display: none; }

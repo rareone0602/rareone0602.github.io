@@ -9,6 +9,8 @@ The CV repository (~/Research/cv, or $CV_DIR) is only read. The checks are:
   3. No invented text: every text fragment on the page is either main.tex text or a short
      list of page chrome.
   4. Metadata: the description, Open Graph text and JSON-LD are derived from main.tex.
+  The one section not from main.tex, "projects & tools", must match PROJECTS below exactly:
+  that list is the source for it, and each entry points at a public repository or page.
   5. Integrity: fragment links resolve, <time> attributes agree with their text, the footer date
      equals the sitemap's lastmod, and the CV PDF is byte-identical to main.pdf.
   6. A denylist of words that must not appear in any published file, read from a file kept
@@ -36,7 +38,7 @@ ROOT = Path(__file__).resolve().parent.parent
 CV_DIR = Path(os.environ.get("CV_DIR", Path.home() / "Research" / "cv"))
 DENYLIST = Path(os.environ.get("HOMEPAGE_DENYLIST",
                                Path.home() / ".config" / "homepage-site" / "denylist.txt"))
-PDF_NAME = "po-hung-yeh-cv.pdf"
+PDF_NAME = "cv.pdf"
 KIT = "/phy_friends/lib/style/site/"
 KIT_FILES = {"phy.css", "graphite.js", "fonts/ShantellSans-Latin.woff2"}
 ALLOWED_EXTERNAL = {
@@ -45,11 +47,25 @@ ALLOWED_EXTERNAL = {
     "https://openfontlicense.org/",
 }
 SITE = "https://rareone0602.github.io/"
+TRACKED = set(subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, check=True)
+              .stdout.decode().split("\0")) - {""}
+# The projects & tools section: (title, description, [(url, label)]). Each URL is public.
+PROJECTS_HEADING = "projects & tools"
+PROJECTS = [
+    ("Sampling Demons", "Legacy implementation of the ICLR 2025 paper, and its project page",
+     [("https://github.com/rareone0602/demon", "code"),
+      ("https://rareone0602.github.io/Demon_page/", "project page")]),
+    ("Differentiable shadow estimation", "Code for the BMVC 2023 paper; the core module is released",
+     [("https://github.com/rareone0602/BMVC-shadow", "code")]),
+    ("House style", "The style guide this page is set in: one hand-drawn typeface, paper and graphite",
+     [("https://raw.githubusercontent.com/rareone0602/phy_friends/main/STYLE.md", "STYLE.md")]),
+]
+ALLOWED_EXTERNAL |= {url for _, _, links in PROJECTS for url, _ in links}
 # Page text that is not CV content: labels, the footer and the CV link.
 CHROME = {
     "cv (pdf)", "updated", "set in Shantell Sans, by Shantell Martin and Arrow Type, under the",
-    "SIL Open Font License", "rareone0602.github.io", "oral",
-}
+    "SIL Open Font License", "rareone0602.github.io", "oral", PROJECTS_HEADING,
+} | {t for title, desc, links in PROJECTS for t in [title, desc] + [label for _, label in links]}
 MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split()
 VOID = {"meta", "link", "br", "img", "input", "hr", "source", "area", "base", "col", "wbr"}
 
@@ -239,11 +255,15 @@ def check_page(page: str, cv: CV, sitemap: str) -> list[str]:
     contact = [(a.attrs.get("href"), a.clean()) for a in header.find("ul", "contact").find_all("a")]
     for (url, text), got in zip(cv.contacts, contact):
         expect(got == (url, chrome_text(text) if "." not in text else text), f"contact link {got} != {(url, text)}")
+    for a in header.find("ul", "contact").find_all("a"):
+        if a.attrs.get("href", "").startswith("https://"):
+            expect(a.attrs.get("rel") == "me", f"profile link {a.attrs.get('href')} lacks rel=me")
     expect(len(contact) == len(cv.contacts) + 1 and contact[-1][0] == PDF_NAME, "contact line is not the CV's links plus the CV PDF")
 
     # Sections: the CV's headings, as chrome.
     h2s = [h.clean() for h in body.find_all("h2")]
-    expect(sorted(h2s) == sorted(chrome_text(s) for s in cv.sections), f"section headings {h2s} differ from main.tex")
+    expect(sorted(h for h in h2s if h != PROJECTS_HEADING) == sorted(chrome_text(s) for s in cv.sections),
+           f"section headings {h2s} differ from main.tex")
     sec = {h.attrs.get("id"): h.parent for h in body.find_all("h2")}
 
     interests = sec.get("interests")
@@ -265,6 +285,21 @@ def check_page(page: str, cv: CV, sitemap: str) -> list[str]:
         links = [(a.attrs.get("href"), a.clean()) for a in (tail.find_all("a") if tail else [])]
         want = [(u, t if t.startswith("arXiv:") else chrome_text(t)) for u, t in pub["links"]]
         expect(links == want, f"publication {n}: links {links} != {want}")
+
+    # Projects and tools.
+    h2_ids = [h.attrs.get("id") for h in body.find_all("h2")]
+    expect(len(h2_ids) == len(set(h2_ids)), "duplicate section ids")
+    expect(len(body.find_all("ul", "projects")) == 1, "there must be exactly one projects list")
+    s = sec.get("projects")
+    lis = s.find("ul", "projects").kids("li") if s else []
+    expect(len(lis) == len(PROJECTS), "projects: entry count differs from PROJECTS")
+    for n, (li, (title, desc, links)) in enumerate(zip(lis, PROJECTS), 1):
+        ps = li.kids("p")
+        tail = ps[1].find("span", "tail")
+        got_desc = norm("".join(c if isinstance(c, str) else c.text() for c in ps[1].children if c is not tail))
+        expect(ps[0].clean() == title and got_desc == desc, f"projects {n}: text differs from PROJECTS")
+        got_links = [(a.attrs.get("href"), a.clean()) for a in li.find_all("a")]
+        expect(got_links == links, f"projects {n}: links {got_links} != {links}")
 
     # Education and experience.
     def entries(section_id, records, fields):
@@ -311,12 +346,15 @@ def check_page(page: str, cv: CV, sitemap: str) -> list[str]:
     expect(metas.get("og:description") == f"{cv.tagline}.", "og:description is not main.tex's line under the name")
     expect(metas.get("og:title") == cv.name, "og:title is not the name")
     expect(head.find("title").clean() == f"{cv.name} · {cv.tagline}", "title is not built from main.tex")
-    ld = json.loads(head.find("script").text())
+    ld_scripts = [n for n in head.find_all("script") if n.attrs.get("type") == "application/ld+json"]
+    expect(len(ld_scripts) == 1, "head must hold exactly one application/ld+json script")
+    ld = json.loads(ld_scripts[0].text()) if ld_scripts else {}
     links = {l.attrs.get("rel"): l.attrs.get("href") for l in head.find_all("link")}
     expect(links.get("canonical") == SITE, "canonical is not the site root")
     expect(metas.get("og:url") == SITE, "og:url is not the site root")
     expect(metas.get("og:image") == SITE + "og.png", "og:image is not the site's og.png")
     expect(ld.get("url") == SITE, "JSON-LD url is not the site root")
+    expect(ld.get("@type") == "Person" and ld.get("@context") == "https://schema.org", "JSON-LD is not a schema.org Person")
     expect(ld.get("name") == cv.name, "JSON-LD name differs")
     expect(ld.get("jobTitle") == cv.tagline.split(",")[0], "JSON-LD jobTitle differs")
     expect(ld.get("email") == next(u for u, _ in cv.contacts if u.startswith("mailto:")), "JSON-LD email differs")
@@ -341,7 +379,7 @@ def check_page(page: str, cv: CV, sitemap: str) -> list[str]:
         elif re.match(r"^(https?:|mailto:)", url):
             expect(url in cv.urls or url in ALLOWED_EXTERNAL, f"external link not in main.tex or allow list: {url}")
         else:
-            expect((ROOT / url.lstrip("/")).exists(), f"local link target missing: {url}")
+            expect(url.lstrip("/") in TRACKED, f"local link target is not a tracked file: {url}")
     for url in cv.urls:
         expect(f'"{url}"' in page, f"main.tex link missing from page: {url}")
     for t in root.find_all("time"):
@@ -358,10 +396,18 @@ def check_page(page: str, cv: CV, sitemap: str) -> list[str]:
 
 def check_files(cv: CV) -> list[str]:
     f: list[str] = []
+    sitemap = (ROOT / "sitemap.xml").read_text()
+    for t in sorted((ROOT / "_templates").glob("*.html")):
+        head = parse(t.read_text()).find("head")
+        robots = [m.attrs.get("content") for m in head.find_all("meta") if m.attrs.get("name") == "robots"]
+        if robots != ["noindex"]:
+            f.append(f"_templates/{t.name}: a template must carry robots noindex until it is filled in")
+    if "_templates" in sitemap:
+        f.append("sitemap.xml lists a template")
     page = (ROOT / "index.html").read_text()
     pdf, src = ROOT / PDF_NAME, CV_DIR / "main.pdf"
     if hashlib.sha256(pdf.read_bytes()).digest() != hashlib.sha256(src.read_bytes()).digest():
-        f.append(f"{PDF_NAME} differs from the CV repository's main.pdf (run tools/sync-cv.sh)")
+        f.append(f"{PDF_NAME} differs from the CV repository's main.pdf (run scripts/sync-cv.sh)")
     if (CV_DIR / "main.tex").stat().st_mtime > src.stat().st_mtime:
         f.append("main.tex is newer than main.pdf in the CV repository: the PDF may be stale")
     label = re.search(r"cv \(pdf, (\d+)&nbsp;kB\)", page)
@@ -410,6 +456,15 @@ MUTATIONS = [
     ("change the JSON-LD url", lambda s: s.replace('"url": "https://rareone0602.github.io/"', '"url": "https://rareone0602.github.io/x"')),
     ("swap two contents targets", lambda s: s.replace('href="#education">', '@@').replace('href="#experience">', 'href="#education">').replace('@@', 'href="#experience">')),
     ("change the description", lambda s: s.replace('content="Po-Hung Yeh, ', 'content="Po-Hung Yeh is ')),
+    ("change a project link", lambda s: s.replace('href="https://github.com/rareone0602/BMVC-shadow"', 'href="https://github.com/rareone0602/BMVC"')),
+    ("drop rel=me", lambda s: s.replace('<a rel="me" href="https://github.com/rareone0602">', '<a href="https://github.com/rareone0602">')),
+    ("add a project link", lambda s: s.replace('>code</a></span></p>', '>code</a> · <a href="https://github.com/rareone0602/BMVC-shadow">demo</a></span></p>', 1)),
+    ("duplicate the projects section", lambda s: s.replace('<section aria-labelledby="education">', s[s.index('<section aria-labelledby="projects">'):s.index('<section aria-labelledby="education">')] + '<section aria-labelledby="education">')),
+    ("mistype the JSON-LD script", lambda s: s.replace('<script type="application/ld+json">', '<script type="text/plain">')),
+    ("link an untracked file", lambda s: s.replace('href="cv.pdf" type="application/pdf">cv (pdf)', 'href="CONTENT_TODO.local.md">cv (pdf)')),
+    ("drop the Person type", lambda s: s.replace('"@type": "Person"', '"@type": "Thing"')),
+    ("embellish a project", lambda s: s.replace("the core module is released", "the full code is released")),
+    ("uncomment an empty identity slot", lambda s: s.replace("<!-- Identity slots", "<!-- x -->\n<li><a rel=\"me\" href=\"https://orcid.org/XXXX-XXXX-XXXX-XXXX\">orcid</a></li>\n<!-- Identity slots")),
 ]
 
 

@@ -59,10 +59,16 @@
   <p class="intro">Ph.D.&nbsp;student in AI, Nanyang Technological University, Singapore</p>
   <ul class="meta contact" role="list" aria-label="Contact and profiles">
     <li><a href="mailto:rareone0602@gmail.com">rareone0602@gmail.com</a></li>
-    <li><a href="https://github.com/rareone0602">github.com/rareone0602</a></li>
-    <li><a href="https://scholar.google.com/citations?user=rDzzITAAAAAJ">google scholar</a></li>
-    <li><a href="https://www.linkedin.com/in/po-hung-yeh-6a8134116/">linkedin</a></li>
-    <li><a href="po-hung-yeh-cv.pdf" type="application/pdf">cv (pdf, 314&nbsp;kB)</a></li>
+    <li><a rel="me" href="https://github.com/rareone0602">github.com/rareone0602</a></li>
+    <li><a rel="me" href="https://scholar.google.com/citations?user=rDzzITAAAAAJ">google scholar</a></li>
+    <li><a rel="me" href="https://www.linkedin.com/in/po-hung-yeh-6a8134116/">linkedin</a></li>
+    <!-- Identity slots, listed in CONTENT_TODO.md. Once an ID exists: add it to main.tex in the
+         CV repository (scripts/check.py takes links from there), uncomment its line here, and
+         add the same URL to "sameAs" in the JSON-LD in <head>.
+    <li><a rel="me" href="https://orcid.org/XXXX-XXXX-XXXX-XXXX">orcid</a></li>
+    <li><a rel="me" href="https://openreview.net/profile?id=~XXXX">openreview</a></li>
+    -->
+    <li><a href="cv.pdf" type="application/pdf">cv (pdf, 314&nbsp;kB)</a></li>
   </ul>
 </header>
 
@@ -71,8 +77,8 @@
 
 <nav aria-label="Contents">
 <ul class="meta" role="list">
-  <li><a href="#interests">research interests</a></li>
   <li><a href="#publications">publications</a></li>
+  <li><a href="#projects">projects &amp; tools</a></li>
   <li><a href="#education">education</a></li>
   <li><a href="#experience">experience</a></li>
   <li><a href="#service">service, competitions &amp; skills</a></li>
@@ -113,6 +119,24 @@
       <p class="small">British Machine Vision Conference (BMVC), 2023<span class="tail"><span class="sep" aria-hidden="true"> · </span><strong>oral</strong> · <a href="https://proceedings.bmvc2023.org/823/" data-print-url>proceedings</a></span></p>
     </li>
   </ol>
+</section>
+
+<section aria-labelledby="projects">
+  <h2 id="projects">projects &amp; tools</h2>
+  <ul class="projects" role="list">
+    <li>
+      <p class="title">Sampling Demons</p>
+      <p class="small">Legacy implementation of the ICLR 2025 paper, and its project page<span class="tail"><span class="sep" aria-hidden="true"> · </span><a href="https://github.com/rareone0602/demon" data-print-url>code</a> · <a href="https://rareone0602.github.io/Demon_page/" data-print-url>project page</a></span></p>
+    </li>
+    <li>
+      <p class="title">Differentiable shadow estimation</p>
+      <p class="small">Code for the BMVC 2023 paper; the core module is released<span class="tail"><span class="sep" aria-hidden="true"> · </span><a href="https://github.com/rareone0602/BMVC-shadow" data-print-url>code</a></span></p>
+    </li>
+    <li>
+      <p class="title">House style</p>
+      <p class="small">The style guide this page is set in: one hand-drawn typeface, paper and graphite<span class="tail"><span class="sep" aria-hidden="true"> · </span><a href="https://raw.githubusercontent.com/rareone0602/phy_friends/main/STYLE.md" data-print-url>STYLE.md</a></span></p>
+    </li>
+  </ul>
 </section>
 
 <section aria-labelledby="education">
@@ -185,7 +209,7 @@
 <footer>
   <ul role="list">
     <li>updated <time datetime="2026-12-12">12 dec 2026</time></li>
-    <li><a href="po-hung-yeh-cv.pdf" type="application/pdf">cv (pdf)</a></li>
+    <li><a href="cv.pdf" type="application/pdf">cv (pdf)</a></li>
     <li>set in Shantell Sans, by Shantell Martin and Arrow Type, under the <a href="https://openfontlicense.org/">SIL Open Font License</a></li>
   </ul>
   <p class="print-only">rareone0602.github.io</p>

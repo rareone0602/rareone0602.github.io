@@ -10,6 +10,6 @@ tex="$CV_DIR/main.tex"
 if [[ "$tex" -nt "$src" ]]; then
   echo "warning: $tex is newer than $src; rebuild the PDF in the CV repository first" >&2
 fi
-cp "$src" po-hung-yeh-cv.pdf
-sha256sum po-hung-yeh-cv.pdf
-echo "size: $(stat -c %s po-hung-yeh-cv.pdf) bytes (update the 'cv (pdf, N kB)' label in index.html if it changed)"
+cp "$src" cv.pdf
+sha256sum cv.pdf
+echo "size: $(stat -c %s cv.pdf) bytes (update the 'cv (pdf, N kB)' label in index.html if it changed)"

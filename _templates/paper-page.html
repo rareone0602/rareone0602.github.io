@@ -1,0 +1,105 @@
+<!doctype html>
+<!-- Template: a paper's project page, in the house style at --informal: 0.
+     To use it: copy to /<paper>/index.html (a short lower-case slug), replace every [bracketed]
+     placeholder from the camera-ready paper only, delete the robots noindex line, add the URL to
+     sitemap.xml, and link the page from the paper's entry on the homepage.
+     The title is the paper's short name (about 12 letters, so it fits a phone); the line under
+     it is the paper's claim in one sentence. -->
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex">
+<title>[Short name]: [Full paper title]</title>
+<meta name="description" content="[The paper's claim, in one sentence.]">
+<meta name="citation_title" content="[Full paper title]">
+<!-- One citation_author per author, in the paper's order. -->
+<meta name="citation_author" content="[Surname, Given names]">
+<meta name="citation_publication_date" content="[YYYY]">
+<meta name="citation_conference_title" content="[Venue]">
+<meta name="citation_pdf_url" content="[https://... .pdf]">
+<link rel="canonical" href="https://rareone0602.github.io/[slug]/">
+<meta property="og:type" content="article">
+<meta property="og:title" content="[Short name]: [Full paper title]">
+<meta property="og:description" content="[The paper's claim, in one sentence.]">
+<meta property="og:url" content="https://rareone0602.github.io/[slug]/">
+<meta property="og:image" content="https://rareone0602.github.io/[slug]/teaser.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/phy_friends/lib/style/site/fonts/ShantellSans-Latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/phy_friends/lib/style/site/phy.css">
+<style>
+  /* The reader measures a paper's results, so the print sits at 0 on the dial. */
+  :root { --informal: 0; }
+  header > .intro, header .meta { max-width: 42em; }
+  header .meta { position: relative; top: var(--sit); min-height: var(--L); margin-top: 0; }
+  /* Affiliation marks sit above the line without making it taller, so the lines stay on the rules. */
+  sup { font-size: .75em; line-height: 0; vertical-align: baseline; position: relative; top: -.5em; }
+  body > footer ul { max-width: 756px; }
+  @media print { h1 { filter: none; transform: none; } }
+</style>
+</head>
+<body>
+<script src="/phy_friends/lib/style/site/graphite.js"></script>
+
+<header>
+  <h1>[Short name]</h1>
+  <p class="intro">[The paper's claim, in one sentence.]</p>
+  <!-- Authors and affiliations exactly as on the paper, in its order; bold Po-Hung Yeh. -->
+  <ul class="meta" role="list" aria-label="Authors">
+    <li>[Author]<sup>[n]</sup></li>
+    <li>[Author]<sup>[n]</sup></li>
+  </ul>
+  <ul class="meta" role="list" aria-label="Affiliations and venue">
+    <li><sup>[n]</sup>[Affiliation, as on the paper]</li>
+    <li>[Venue, year]</li>
+  </ul>
+  <ul class="meta" role="list" aria-label="Links">
+    <li><a href="[https://arxiv.org/abs/...]">paper</a></li>
+    <li><a href="[https://github.com/...]">code</a></li>
+    <li><a href="#bibtex">bibtex</a></li>
+  </ul>
+</header>
+
+<main>
+<div class="doc">
+
+<figure style="--rules: 10">
+  <img class="drawing" src="teaser.png" alt="[What the main diagram shows, for a screen reader.]">
+  <figcaption>[what is shown]: [what it shows]</figcaption>
+</figure>
+
+<h2 id="abstract">abstract</h2>
+<p>[The abstract, verbatim from the camera-ready paper.]</p>
+
+<h2 id="results">results</h2>
+<p>[The one result to remember, as a sentence with its number.]</p>
+<table>
+  <thead><tr><th>[method]</th><th class="n">[metric]</th><th class="n">[metric]</th></tr></thead>
+  <tbody>
+    <tr><td>[baseline]</td><td class="n">[0.00]</td><td class="n">[0.00]</td></tr>
+    <tr><td><strong>[ours]</strong></td><td class="n"><strong>[0.00]</strong></td><td class="n"><strong>[0.00]</strong></td></tr>
+  </tbody>
+</table>
+<p class="note">[source of the numbers, and what is missing: "three seeds; no error bars"]</p>
+
+<h2 id="bibtex">bibtex</h2>
+<pre><code>@inproceedings{[key],
+  title     = {[Full paper title]},
+  author    = {[Surname, Given names] and [Surname, Given names]},
+  booktitle = {[Venue]},
+  year      = {[YYYY]}
+}</code></pre>
+
+</div>
+</main>
+
+<footer>
+  <ul role="list">
+    <li><a href="/">Po-Hung Yeh</a></li>
+    <li>set in Shantell Sans, by Shantell Martin and Arrow Type, under the <a href="https://openfontlicense.org/">SIL Open Font License</a></li>
+  </ul>
+</footer>
+</body>
+</html>

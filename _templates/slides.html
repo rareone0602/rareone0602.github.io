@@ -1,0 +1,167 @@
+<!doctype html>
+<!-- Template: an academic talk as HTML slides, in the house style at --informal: 0.
+     Each slide is a 1280x720 sheet of notebook paper, the page x1.5 (lib/style/figures/README.md):
+     rules 48px apart, 15 to a slide, a 96px title. On screen the slides fit the window and the
+     arrow keys, Page Up/Down and space move between them; F toggles full screen. Printing to
+     PDF gives one slide per page at 1280x720 (Chrome: Print, Save as PDF, Margins: none).
+     To use it: copy to /talks/<slug>/index.html, replace every [bracketed] placeholder, delete the
+     robots noindex line, and add the talk to the homepage and sitemap.xml once it is given.
+     Each slide's title is its point, as a claim ("v4 is twice as fast"), never the topic. -->
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="robots" content="noindex">
+<title>[Talk title, as a claim] · Po-Hung Yeh</title>
+<meta name="description" content="[Talk title], [venue], [d month yyyy].">
+<meta name="author" content="Po-Hung Yeh">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/phy_friends/lib/style/site/fonts/ShantellSans-Latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/phy_friends/lib/style/site/phy.css">
+<style>
+  /* Slides are measured as much as read: the print sits at 0 on the dial; titles stay at 50. */
+  :root { --informal: 0; --slide-w: 1280px; --slide-h: 720px; }
+
+  /* The table the sheets lie on: plain, a shade darker than the paper, with no rules of its own. */
+  html { background: color-mix(in srgb, var(--ink) 9%, var(--paper)); scroll-snap-type: y mandatory; }
+  body { background: none; }
+  main.deck { max-width: none; padding: 24px; display: grid; justify-content: center; gap: 24px; }
+
+  /* A sheet: rules every --L from the third rule down, the margin line, and text on the rules. */
+  .slide {
+    --L: 48px; --margin-x: 132px;
+    position: relative; width: var(--slide-w); height: var(--slide-h); overflow: hidden; zoom: var(--fit, 1);
+    scroll-snap-align: center; break-after: page; print-color-adjust: exact; -webkit-print-color-adjust: exact;
+    padding: calc(var(--L) * 2) 96px 0 calc(var(--margin-x) + 42px);
+    font: 300 27px/var(--L) var(--face); color: var(--ink);
+    background:
+      linear-gradient(var(--margin), var(--margin)) var(--margin-x) 0 / 1.5px 100% no-repeat,
+      repeating-linear-gradient(transparent 0 calc(var(--L) - 1.5px), var(--rule) calc(var(--L) - 1.5px) var(--L)) 0 calc(var(--L) * 2) / 100% 100% no-repeat,
+      var(--paper);
+  }
+  .slide > * { margin: 0; position: relative; top: var(--sit); }
+
+  /* The title: the slide's claim, in the hand, two rules a line. */
+  .slide h1, .slide h2 { --hand: 50; font: 300 96px/calc(var(--L) * 2) var(--face); top: calc(var(--sit) + var(--L) / 2);
+    filter: url(#graphite); transform: rotate(-1deg); transform-origin: 0 100%; width: auto; height: auto; }
+  .slide h2 { font-size: 64px; }   /* A claim is longer than a name: two lines at most. */
+  .slide .lead { color: var(--ink-2); font-size: 33px; }
+  .slide ul { padding-left: 1.4em; list-style-type: '\2013  '; }
+  .slide li::marker { color: var(--ink-3); }
+  .slide .meta { font-size: 22.5px; margin-left: -1.4em; padding-left: 0; }   /* The kit's .meta hides the dot that begins a line. */
+  .slide h1 + .lead { margin-top: var(--L); }                 /* A rule for the title's descenders. */
+
+  /* A chart sits on blank paper, so the rules behind it do not read as gridlines. */
+  .slide .figure { height: calc(var(--L) * 7); background: var(--paper); display: flex; align-items: center;
+    color: var(--ink-2); top: 0; margin-top: calc(var(--L) / 2); }
+  .slide .figure img { display: block; height: 100%; width: auto; }
+
+  /* The bottom line: the source and what is missing, in small print, on the last rule. */
+  .slide .foot { position: absolute; top: calc(var(--L) * 13); left: calc(var(--margin-x) + 42px); right: 96px;
+    display: flex; justify-content: space-between; gap: 2em; font-size: 22.5px; color: var(--ink-2); margin-top: var(--sit); }
+
+  @media print {
+    @page { size: 1280px 720px; margin: 0; }
+    html { background: none; }
+    main.deck { padding: 0; gap: 0; }
+    .slide { zoom: 1 !important; }
+  }
+  @media (forced-colors: active) { .slide { background: Canvas; } }
+</style>
+</head>
+<body>
+<script src="/phy_friends/lib/style/site/graphite.js"></script>
+
+<main class="deck">
+
+<section class="slide" aria-label="Slide 1: title">
+  <h1>[Talk title]</h1>
+  <p class="lead">[The talk's one point, in a sentence.]</p>
+  <ul class="meta" role="list">
+    <li>Po-Hung Yeh</li>
+    <li>Nanyang Technological University</li>
+    <li>[Venue]</li>
+    <li><time datetime="[YYYY-MM-DD]">[d mmm yyyy]</time></li>
+  </ul>
+  <p class="foot"><span>rareone0602.github.io</span><span>1</span></p>
+</section>
+
+<section class="slide" aria-label="Slide 2">
+  <h2>[The slide's point, as a claim]</h2>
+  <ul>
+    <li>[Evidence, in numbers and names]</li>
+    <li>[Evidence]</li>
+    <li>[What it does not show]</li>
+  </ul>
+  <p class="foot"><span>[source]</span><span>2</span></p>
+</section>
+
+<section class="slide" aria-label="Slide 3">
+  <h2>[What the chart shows, as a claim]</h2>
+  <div class="figure">
+    <!-- Draw the chart with lib/style/figures (phy.mplstyle + phy-slides.mplstyle): only the
+         series that carries the point takes its data colour; baselines are graphite. -->
+    <img src="[chart.svg]" alt="[What the chart shows, for a screen reader.]">
+  </div>
+  <p class="foot"><span>[source; what is missing, e.g. "three seeds; no error bars"]</span><span>3</span></p>
+</section>
+
+<section class="slide" aria-label="Slide 4: summary">
+  <h2>[The talk's point, once more]</h2>
+  <ul>
+    <li>[Paper or code, and where to find it]</li>
+  </ul>
+  <p class="foot"><span>rareone0602.github.io · rareone0602@gmail.com</span><span>4</span></p>
+</section>
+
+</main>
+
+<script>
+  'use strict';
+  // Fits each slide to the window, and moves between slides from the keyboard.
+  (function () {
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+    function fit() {
+      const scale = Math.min((window.innerWidth - 48) / 1280, (window.innerHeight - 48) / 720, 1);
+      document.documentElement.style.setProperty('--fit', String(Math.max(scale, 0.2)));
+    }
+    // The active slide is tracked explicitly: keys move it one step, and only a scroll made by
+    // the reader (not one the keys started) re-reads it from the slide nearest the centre.
+    let index = 0, keyScroll = false, settle = 0;
+    function nearest() {
+      const middle = window.innerHeight / 2;
+      let best = 0, distance = Infinity;
+      slides.forEach((slide, i) => {
+        const box = slide.getBoundingClientRect();
+        const d = Math.abs(box.top + box.height / 2 - middle);
+        if (d < distance) { distance = d; best = i; }
+      });
+      return best;
+    }
+    function go(step) {
+      const next = Math.min(Math.max(index + step, 0), slides.length - 1);
+      if (next === index) return;
+      index = next;
+      keyScroll = true;
+      slides[index].scrollIntoView({ behavior: reduce.matches ? 'auto' : 'smooth', block: 'center' });
+    }
+    window.addEventListener('scroll', () => {
+      clearTimeout(settle);
+      settle = setTimeout(() => { if (!keyScroll) index = nearest(); keyScroll = false; }, 150);
+    }, { passive: true });
+    document.addEventListener('keydown', (event) => {
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      if (['ArrowRight', 'ArrowDown', 'PageDown', ' '].includes(event.key)) { event.preventDefault(); go(1); }
+      else if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(event.key)) { event.preventDefault(); go(-1); }
+      else if (event.key === 'f' || event.key === 'F') {
+        if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen();
+      }
+    });
+    window.addEventListener('resize', fit);
+    fit();
+  })();
+</script>
+</body>
+</html>

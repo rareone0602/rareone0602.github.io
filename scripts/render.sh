@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Preview the site: check that a local server serves every page and asset, then draw the pages
 # with headless Chrome. QA screenshots and a print PDF go to _preview/ (git-ignored); the committed
-# built images (og.png, apple-touch-icon.png) are redrawn from their sources in tools/.
-# Usage: tools/render.sh
+# built images (og.png, apple-touch-icon.png) are redrawn from their sources in scripts/.
+# Usage: scripts/render.sh
 #
 # The pages link the house kit from the site's root (/phy_friends/lib/style/site/), as the kit's
 # README asks of a page on rareone0602.github.io. _preview/root mirrors that layout: this
@@ -22,8 +22,8 @@ mkdir -p "$OUT"
 ROOTDIR="$OUT/root"
 rm -rf "$ROOTDIR"
 mkdir -p "$ROOTDIR/phy_friends/lib/style/site/fonts"
-for f in *; do [[ "$f" == _preview ]] || ln -s "$PWD/$f" "$ROOTDIR/$f"; done
-for f in .nojekyll; do ln -s "$PWD/$f" "$ROOTDIR/$f"; done
+# Only tracked files are served, as on GitHub Pages; ignored local notes stay out.
+for f in $(git ls-files | cut -d/ -f1 | sort -u); do ln -s "$PWD/$f" "$ROOTDIR/$f"; done
 KIT_URL=https://rareone0602.github.io/phy_friends/lib/style/site
 KIT_DIR="$ROOTDIR/phy_friends/lib/style/site"
 KIT_FILES=(phy.css notebook.css pencil.css graphite.js fonts/ShantellSans-Latin.woff2)
@@ -52,7 +52,7 @@ for p in $paths; do
 done
 # The kit's own imports, and the files that only crawlers and link previews ask for.
 for p in /phy_friends/lib/style/site/notebook.css /phy_friends/lib/style/site/pencil.css \
-         /robots.txt /sitemap.xml /favicon.svg /og.png /apple-touch-icon.png /po-hung-yeh-cv.pdf; do
+         /robots.txt /sitemap.xml /favicon.svg /og.png /apple-touch-icon.png /cv.pdf; do
   code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT$p")
   [[ "$code" == 200 ]] || { echo "http $code for $p" >&2; bad=1; }
 done
@@ -61,14 +61,18 @@ done
 # 3. The file:// copies Chrome draws.
 FILEDIR="$PWD/$OUT/file"
 rm -rf "$FILEDIR"
-mkdir -p "$FILEDIR/tools"
+mkdir -p "$FILEDIR/scripts"
 cp -rL "$ROOTDIR/phy_friends" "$FILEDIR/"
-cp favicon.svg site.css po-hung-yeh-cv.pdf apple-touch-icon.png og.png "$FILEDIR/"
+cp favicon.svg site.css cv.pdf apple-touch-icon.png og.png "$FILEDIR/"
 for f in index.html 404.html; do
   sed -E 's#(href|src)="/phy_friends/#\1="phy_friends/#g; s#href="/favicon.svg"#href="favicon.svg"#; s#href="/"#href="index.html"#' "$f" > "$FILEDIR/$f"
 done
-sed -E 's#(href|src)="/phy_friends/#\1="../phy_friends/#g' tools/og.html > "$FILEDIR/tools/og.html"
-cp tools/apple-touch-icon.html "$FILEDIR/tools/"
+sed -E 's#(href|src)="/phy_friends/#\1="../phy_friends/#g' scripts/og.html > "$FILEDIR/scripts/og.html"
+cp scripts/apple-touch-icon.html "$FILEDIR/scripts/"
+mkdir -p "$FILEDIR/_templates"
+for f in _templates/*.html; do
+  sed -E 's#(href|src)="/phy_friends/#\1="../phy_friends/#g; s#href="/favicon.svg"#href="../favicon.svg"#; s#href="/"#href="../index.html"#g' "$f" > "$FILEDIR/$f"
+done
 
 PROFILE="$(mktemp -d)"
 trap 'kill "$SERVER_PID" 2>/dev/null || true; rm -rf "$PROFILE"' EXIT
@@ -79,12 +83,24 @@ shot() {  # shot <output> <width> <height> <url> [extra chrome flags...]
   echo "wrote $out"
 }
 URL="file://$FILEDIR"
-shot "$OUT/desktop-1280.png" 1280 "${DESKTOP_H:-2560}" "$URL/index.html"
+shot "$OUT/desktop-1280.png" 1280 "${DESKTOP_H:-2900}" "$URL/index.html"
 shot "$OUT/desktop-1280-fold.png" 1280 800 "$URL/index.html"
-shot "$OUT/mobile-390.png" 390 "${MOBILE_H:-4500}" "$URL/index.html"
+shot "$OUT/mobile-390.png" 390 "${MOBILE_H:-4700}" "$URL/index.html"
 shot "$OUT/mobile-390-fold.png" 390 844 "$URL/index.html"
-shot "$OUT/desktop-1280-dark.png" 1280 "${DESKTOP_H:-2560}" "$URL/index.html" --force-dark-mode --blink-settings=preferredColorScheme=0
+shot "$OUT/desktop-1280-dark.png" 1280 "${DESKTOP_H:-2900}" "$URL/index.html" --force-dark-mode --blink-settings=preferredColorScheme=0
 shot "$OUT/404-390.png" 390 844 "$URL/404.html"
+
+# The templates, as they look before they are filled in.
+shot "$OUT/template-note-1280.png" 1280 2000 "$URL/_templates/note.html"
+shot "$OUT/template-note-390.png" 390 2600 "$URL/_templates/note.html"
+shot "$OUT/template-paper-1280.png" 1280 1900 "$URL/_templates/paper-page.html"
+shot "$OUT/template-paper-390.png" 390 2600 "$URL/_templates/paper-page.html"
+shot "$OUT/template-slides-1280.png" 1280 800 "$URL/_templates/slides.html"
+timeout 90 "$CHROME" --headless=new --disable-gpu --no-first-run --user-data-dir="$PROFILE" --allow-file-access-from-files \
+  --virtual-time-budget=5000 --no-pdf-header-footer --print-to-pdf="$OUT/template-slides.pdf" "$URL/_templates/slides.html" >/dev/null 2>&1
+rm -f "$OUT"/template-slides-page-*.png
+pdftoppm -r 40 -png "$OUT/template-slides.pdf" "$OUT/template-slides-page"
+echo "wrote $OUT/template-slides.pdf ($(pdfinfo "$OUT/template-slides.pdf" | awk '/^Pages/ {print $2}') pages, $(pdfinfo "$OUT/template-slides.pdf" | awk -F': *' '/^Page size/ {print $2}'))"
 
 # Full-length shots cut into screen-sized parts at full resolution, for reviewing detail.
 slice() {  # slice <tall png> <width> <part height> <parts>
@@ -97,7 +113,7 @@ slice() {  # slice <tall png> <width> <part height> <parts>
   done
 }
 slice "$OUT/desktop-1280.png" 1280 860 3
-slice "$OUT/mobile-390.png" 390 900 5
+slice "$OUT/mobile-390.png" 390 900 6
 
 timeout 90 "$CHROME" --headless=new --disable-gpu --no-first-run --user-data-dir="$PROFILE" --allow-file-access-from-files \
   --virtual-time-budget=5000 --no-pdf-header-footer --print-to-pdf="$OUT/print.pdf" "$URL/index.html" >/dev/null 2>&1
@@ -105,8 +121,8 @@ echo "wrote $OUT/print.pdf ($(pdfinfo "$OUT/print.pdf" | awk '/^Pages/ {print $2
 rm -f "$OUT"/print-*.png
 pdftoppm -r 80 -png "$OUT/print.pdf" "$OUT/print"
 
-shot og.png 1200 630 "$URL/tools/og.html"
-shot apple-touch-icon.png 180 180 "$URL/tools/apple-touch-icon.html"
+shot og.png 1200 630 "$URL/scripts/og.html"
+shot apple-touch-icon.png 180 180 "$URL/scripts/apple-touch-icon.html"
 for f in og.png apple-touch-icon.png; do
   [[ -s "$f" ]] && file "$f" | grep -q "PNG image data" || { echo "failed to draw $f" >&2; bad=1; }
 done
