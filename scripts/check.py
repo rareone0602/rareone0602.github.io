@@ -11,9 +11,11 @@ The CV repository (~/Research/cv, or $CV_DIR) is only read. The checks are:
   4. Metadata: the description, Open Graph text and JSON-LD are derived from main.tex.
   The one section not from main.tex, "projects & tools", must match PROJECTS below exactly:
   that list is the source for it, and each entry points at a public repository or page.
-  5. Integrity: the head links the kit's phy.css and then site.css, fragment links resolve, every
-     date in an entry is a <time> whose datetime is a real month or day and agrees with its text,
-     the footer date equals the sitemap's lastmod, and the CV PDF is byte-identical to main.pdf.
+  5. Integrity: the head links the kit's phy.css and then site.css, each with only rel and href (so
+     neither is disabled or limited to one medium), the contents line links every heading after the
+     first in order, the facts are label and value pairs, fragment links resolve, every date in an
+     entry is a <time> whose datetime is a real month or day and agrees with its text, the footer
+     date equals the sitemap's lastmod, and the CV PDF is byte-identical to main.pdf.
   6. A denylist of words that must not appear in any published file, read from a file kept
      outside this repository ($HOMEPAGE_DENYLIST, default ~/.config/homepage-site/denylist.txt,
      one word per line). The check fails when that file is missing.
@@ -23,13 +25,15 @@ The CV repository (~/Research/cv, or $CV_DIR) is only read. The checks are:
      contacts, the contents line, the headings, the research interests, the projects'
      descriptions, the links and badge beside a record, and the footer) in the hand. A .tail,
      which site.css returns to the hand, is allowed only as the last child of a venue or project
-     line, and holds only its links, its badge and dots. Both faces are preloaded the way
-     @font-face fetches them (crossorigin, anonymous).
+     line, never carries .print, and holds only its links, dots and, beside a paper only, the CV's
+     badge. site.css sets a face in that one rule and nowhere else. Each face is preloaded exactly
+     once, the way @font-face fetches it (crossorigin, anonymous).
   The containers these checks read (the header, the contents line, each section's list, the
   footer) must all be there: a missing one fails by name, and the page is not checked further.
 
-`check.py --self-test` mutates the page in known ways and confirms that each mutation fails, and
-fails for its stated reason.
+`check.py --self-test` mutates the page and site.css in known ways and confirms that each mutation
+fails, and fails for its stated reason. A mutation that changes nothing, or a check that raises, is a
+miss.
 Exit status is 0 when every check passes and 1 otherwise.
 """
 
@@ -177,14 +181,22 @@ def under(n: Node, tags: set, stop: Node) -> bool:
     return False
 
 
-def in_print(n: Node) -> bool:
-    """Whether site.css draws n in the print: inside .print, unless a .tail nearer to it returns it to the hand."""
+def lineage(n):
+    """n and its ancestors, nearest first."""
     while n is not None:
-        if "tail" in n.classes():
-            return False
-        if "print" in n.classes():
-            return True
+        yield n
         n = n.parent
+
+
+def in_print(n: Node) -> bool:
+    """Whether the page draws n in the print. The kit's .print sets the print; site.css's more specific
+    `.print .tail` returns a .tail that has a .print ancestor to the hand. A .tail with no .print above it
+    matches no rule of its own."""
+    for a in lineage(n):
+        if "tail" in a.classes() and any("print" in b.classes() for b in lineage(a.parent)):
+            return False
+        if "print" in a.classes():
+            return True
     return False
 
 
@@ -290,11 +302,6 @@ def chrome_text(s: str) -> str:
 
 # ---------------------------------------------------------------- the checks
 
-def head_links(root: Node) -> list:
-    head = root.find("head")
-    return head.find_all("link") if head else []
-
-
 def check_page(page: str, cv: CV, sitemap: str) -> list[str]:
     f: list[str] = []
     root = parse(page)
@@ -387,7 +394,9 @@ def check_page(page: str, cv: CV, sitemap: str) -> list[str]:
     # 7. Print and pencil, text by text: the record in print, every other text on the page in the hand.
     record = [p for ps in papers for p in ps] + [ps[0] for ps in tools]
     record += education.kids("li") + experience.kids("li") + facts.kids("dd")
-    tails = [t for t in [tail_of(ps[2]) for ps in papers] + [tail_of(ps[1]) for ps in tools] if t]
+    pub_tails = [t for t in (tail_of(ps[2]) for ps in papers) if t]
+    tool_tails = [t for t in (tail_of(ps[1]) for ps in tools) if t]
+    tails = pub_tails + tool_tails
     record_ids, tail_ids = {id(n) for n in record}, {id(n) for n in tails}
 
     def is_record(n):
@@ -403,10 +412,24 @@ def check_page(page: str, cv: CV, sitemap: str) -> list[str]:
             continue
         if is_record(parent) != in_print(parent):
             f.append(f"{'record in the hand' if is_record(parent) else 'the hand set in print'}: {norm(t)[:40]!r}")
-    for tail in tails:
-        for parent, t in texts(tail):
-            if not under(parent, {"a", "strong"}, tail.parent) and norm(t).strip("· "):
-                f.append(f"a tail holds more than its links, badge and dots: {norm(t)[:40]!r}")
+    # Every .tail is the last child of a venue or project line, and neither it nor a mark inside it carries .print.
+    for n in body.walk():
+        if "tail" in n.classes() and id(n) not in tail_ids:
+            f.append(f"a .tail that is not the last child of a venue or project line: {n.clean()[:40]!r}")
+        if "print" in n.classes() and any("tail" in a.classes() for a in lineage(n)):
+            f.append(f"a .tail or a mark inside it carries .print: {n.clean()[:40]!r}")
+    # A tail holds its links, its dots and, beside a paper only, the badge (checked against main.tex above).
+    for tail, marks, says in ([(t, {"a", "strong"}, "a tail holds more than its links, badge and dots") for t in pub_tails]
+                              + [(t, {"a"}, "a project's tail holds more than its links and dots") for t in tool_tails]):
+        for c in tail.children:
+            flat = isinstance(c, str) or all(isinstance(x, str) for x in c.children)
+            if isinstance(c, str) or flat and c.tag == "span" and c.classes() == {"sep"}:
+                bad = norm(c if isinstance(c, str) else c.text())
+                bad = bad if bad.strip("· ") else ""
+            else:
+                bad = "" if flat and c.tag in marks else f"<{c.tag}> {c.clean()}"
+            if bad:
+                f.append(f"{says}: {bad[:40]!r}")
 
     # Education and experience. Every date in an entry is a <time>; only the dash and "present" stand outside one.
     def entries(section_id, ul, records, fields):
@@ -424,6 +447,8 @@ def check_page(page: str, cv: CV, sitemap: str) -> list[str]:
     entries("education", education, cv.education, ["what", "when", "sub", "where", "note"])
     entries("experience", experience, cv.jobs, ["what", "sub", "when"])
 
+    kinds = [k.tag for k in facts.kids()] + ["text" for t in facts.children if isinstance(t, str) and norm(t)]
+    expect(kinds == ["dt", "dd"] * (len(kinds) // 2), f"the facts are not dt/dd pairs: {kinds}")
     got = list(zip([d.clean() for d in facts.kids("dt")], [d.clean() for d in facts.kids("dd")]))
     expect(got == [(chrome_text(a), b) for a, b in cv.facts], "service rows differ from main.tex")
 
@@ -468,14 +493,34 @@ def check_page(page: str, cv: CV, sitemap: str) -> list[str]:
 
     # 5. The head's stylesheets and preloads, links, fragments and times. Both faces are preloaded the way
     # @font-face fetches a font, with anonymous CORS, or the browser downloads each twice.
-    sheets = [l.attrs.get("href") for l in head_links(root) if l.attrs.get("rel") == "stylesheet"]
-    expect(sheets == [KIT + "phy.css", "site.css"], f"stylesheets {sheets} are not the kit's phy.css, then site.css")
-    preloads = {l.attrs.get("href"): l.attrs for l in head_links(root) if l.attrs.get("rel") == "preload"}
+    # Each sheet carries only rel and href: a media, disabled or title attribute would keep it from some
+    # medium or reader (both sheets hold print rules, so even media="screen" breaks the printed CV).
+    rels = lambda l: l.attrs.get("rel", "").lower().split()  # noqa: E731
+    sheet_links = [l for l in root.find_all("link") if "stylesheet" in rels(l)]
+    sheets = [l.attrs.get("href") for l in sheet_links]
+    expect(sheets == [KIT + "phy.css", "site.css"] and all(under(l, {"head"}, root) for l in sheet_links),
+           f"stylesheets {sheets} are not the kit's phy.css, then site.css, in the head")
+    for l in sheet_links:
+        extra = sorted(set(l.attrs) - {"rel", "href"})
+        expect(not extra, f"stylesheet {l.attrs.get('href')} carries {', '.join(extra)}: each sheet applies, enabled, to every medium")
+        expect(l.attrs.get("rel") == "stylesheet", f"stylesheet {l.attrs.get('href')} has rel={l.attrs.get('rel')!r}")
+    # Each face is preloaded exactly once: a second preload, credentialled or from elsewhere, is a second download.
     for font in FONTS:
-        a = preloads.get(KIT + font, {})
-        expect(a.get("as") == "font" and a.get("type") == "font/woff2" and a.get("crossorigin") in ("", "anonymous"),
+        family = Path(font).name.split("-")[0].lower()  # shantellsans, phyprint
+        found = [l.attrs for l in root.find_all("link") if "preload" in rels(l) and family in l.attrs.get("href", "").lower()]
+        expect(len(found) == 1, f"{font} is preloaded {len(found)} times, not once")
+        expect(found and all(a.get("href") == KIT + font and a.get("as") == "font" and a.get("type") == "font/woff2"
+                             and a.get("crossorigin") in ("", "anonymous") for a in found),
                f"{font} is not preloaded as a font/woff2 font with anonymous crossorigin")
     ids = {n.attrs["id"] for n in root.walk() if "id" in n.attrs}
+    # The contents line links every section's heading after the first, which it leads straight into, in order.
+    want_nav = [("#" + h.attrs.get("id", ""), h.clean()) for h in body.find_all("h2")[1:]]
+    got_nav = [(a.attrs.get("href"), a.clean()) for a in nav.find_all("a")]
+    expect(got_nav == want_nav, f"contents links {[u for u, _ in got_nav]} are not the headings after the first, in order")
+    nav_items = nav.find_all("li")
+    loose = [norm(t) for p, t in texts(nav) if norm(t) and not under(p, {"a"}, nav)]
+    expect(len(nav_items) == len(want_nav) and all(len(li.find_all("a")) == 1 for li in nav_items) and not loose,
+           f"the contents line has an empty or extra item, or text outside its links: {loose[:3]}")
     for a in nav.find_all("a"):
         target = next((h for h in body.find_all("h2") if "#" + h.attrs.get("id", "") == a.attrs.get("href")), None)
         expect(target is not None and target.clean() == a.clean(), f"contents link {a.clean()!r} does not lead to its heading")
@@ -514,6 +559,41 @@ def check_page(page: str, cv: CV, sitemap: str) -> list[str]:
     return f
 
 
+def css_rules(css: str) -> list:
+    """(enclosing at-rules, selector, declarations) for each rule that has declarations, comments stripped."""
+    css = re.sub(r"/\*.*?\*/", " ", css, flags=re.S)
+    rules, stack, buf = [], [], ""
+    for ch in css:
+        if ch == "{":
+            stack.append(norm(buf))
+            buf = ""
+        elif ch == "}":
+            if stack and norm(buf):
+                rules.append((tuple(stack[:-1]), stack[-1], [norm(d) for d in buf.split(";") if norm(d)]))
+            stack = stack[:-1]
+            buf = ""
+        else:
+            buf += ch
+    return rules
+
+
+TAIL_RULE = ((), ".print .tail", "font-family: var(--face)")
+
+
+def check_site_css(css: str) -> list[str]:
+    """site.css sets a face in one place: the top-level `.print .tail { font-family: var(--face); }` that
+    in_print() assumes. Any other font, font-family or all declaration could override it, so none is allowed."""
+    f = []
+    faces = [(ctx, sel, d) for ctx, sel, decls in css_rules(css) for d in decls
+             if re.match(r"(font|font-family|all)\s*:", d, re.I)]
+    if TAIL_RULE not in faces:
+        f.append("site.css does not return a .tail inside .print to the hand, as in_print() assumes")
+    for ctx, sel, d in faces:
+        if (ctx, sel, d) != TAIL_RULE:
+            f.append(f"site.css sets a face outside its one .print .tail rule: {' '.join(ctx + (sel,))} {{ {d} }}")
+    return f
+
+
 def check_files(cv: CV) -> list[str]:
     f: list[str] = []
     sitemap = (ROOT / "sitemap.xml").read_text()
@@ -525,8 +605,7 @@ def check_files(cv: CV) -> list[str]:
     if "_templates" in sitemap:
         f.append("sitemap.xml lists a template")
     page = (ROOT / "index.html").read_text()
-    if not re.search(r"^\.print \.tail \{ font-family: var\(--face\); \}", (ROOT / "site.css").read_text(), re.M):
-        f.append("site.css does not return a .tail inside .print to the hand, as in_print() assumes")
+    f += check_site_css((ROOT / "site.css").read_text())
     pdf, src = ROOT / PDF_NAME, CV_DIR / "main.pdf"
     if hashlib.sha256(pdf.read_bytes()).digest() != hashlib.sha256(src.read_bytes()).digest():
         f.append(f"{PDF_NAME} differs from the CV repository's main.pdf (run scripts/sync-cv.sh)")
@@ -559,6 +638,7 @@ def check_files(cv: CV) -> list[str]:
 # ---------------------------------------------------------------- self-test
 
 # Each planted mistake: its name, a part of the failure it must cause, and the change to the page.
+TAIL_2 = 'Core module of the BMVC 2023 paper<span class="tail"><span class="sep" aria-hidden="true"> · </span>'  # The second project's line, up to its links.
 MUTATIONS = [
     ("swap two publication links", "publication 3: links", lambda s: s.replace("2410.05760", "@@").replace("2307.08076", "2410.05760").replace("@@", "2307.08076")),
     ("swap education places", "education 2: where", lambda s: s.replace("Taipei, Taiwan", "@@").replace("Hsinchu, Taiwan", "Taipei, Taiwan").replace("@@", "Hsinchu, Taiwan")),
@@ -617,7 +697,83 @@ MUTATIONS = [
     ("drop the kit's stylesheet", "are not the kit's phy.css, then site.css", lambda s: s.replace('<link rel="stylesheet" href="/phy_friends/lib/style/site/phy.css">\n', "")),
     ("preload the hand with credentials", "ShantellSans-Latin.woff2 is not preloaded", lambda s: s.replace('ShantellSans-Latin.woff2" as="font" type="font/woff2" crossorigin>', 'ShantellSans-Latin.woff2" as="font" type="font/woff2" crossorigin="use-credentials">')),
     ("restore the long heading", "section headings", lambda s: s.replace('<h2 id="service">service &amp; skills</h2>', '<h2 id="service">service, competitions &amp; skills</h2>')),
+    # A .tail never carries .print, sits only at the end of a venue or project line, and holds only its links,
+    # dots and, beside a paper only, the CV's badge.
+    ("print a project's tail", "a .tail or a mark inside it carries .print: '· code'", lambda s: s.replace('Core module of the BMVC 2023 paper<span class="tail">', 'Core module of the BMVC 2023 paper<span class="tail print">')),
+    ("print a venue's tail", "a .tail or a mark inside it carries .print: '· oral · proceedings'", lambda s: s.replace('(BMVC), 2023<span class="tail">', '(BMVC), 2023<span class="tail print">')),
+    ("print a link inside a tail", "a .tail or a mark inside it carries .print: 'proceedings'", lambda s: s.replace('<a href="https://proceedings.bmvc2023.org/823/" data-print-url>', '<a class="print" href="https://proceedings.bmvc2023.org/823/" data-print-url>')),
+    ("invent a project badge", "a project's tail holds more than its links and dots: '<strong> ICLR 2025'", lambda s: s.replace(TAIL_2, TAIL_2 + "<strong>ICLR 2025</strong> · ")),
+    ("invent a venue badge", "publication 1: badge differs", lambda s: s.replace('Math<span class="tail"><span class="sep" aria-hidden="true"> · </span>', 'Math<span class="tail"><span class="sep" aria-hidden="true"> · </span><strong>ICLR 2025</strong> · ')),
+    ("wrap a project's link in a span", "a project's tail holds more than its links and dots: '<span> code'", lambda s: s.replace('<a href="https://github.com/rareone0602/BMVC-shadow" data-print-url>code</a></span>', '<span><a href="https://github.com/rareone0602/BMVC-shadow" data-print-url>code</a></span></span>')),
+    ("wrap a project's description in a second tail", "a .tail that is not the last child of a venue or project line: 'Code for the ICLR 2025 paper",
+     lambda s: s.replace('<p class="small">Code for the ICLR 2025 paper, and its project page<span class="tail">', '<p class="small"><span class="tail">Code for the ICLR 2025 paper, and its project page</span><span class="tail">')),
+    ("split a venue's tail in two", "a .tail that is not the last child of a venue or project line: '·'",
+     lambda s: s.replace('2026<span class="tail"><span class="sep" aria-hidden="true"> · </span>', '2026<span class="tail"><span class="sep" aria-hidden="true"> · </span></span><span class="tail">')),
+    # Each face is preloaded once, anonymously; each sheet applies, enabled, to every medium.
+    ("preload the hand twice", "ShantellSans-Latin.woff2 is preloaded 2 times", lambda s: re.sub(r'(<link rel="preload" href="[^"]*ShantellSans[^"]*"[^>]*>\n)', r"\1\1", s)),
+    ("preload the print with credentials first", "PhyPrint-Latin.woff2 is preloaded 2 times",
+     lambda s: s.replace('<link rel="preload" href="/phy_friends/lib/style/site/fonts/PhyPrint', '<link rel="preload" href="/phy_friends/lib/style/site/fonts/PhyPrint-Latin.woff2" as="font" type="font/woff2" crossorigin="use-credentials">\n<link rel="preload" href="/phy_friends/lib/style/site/fonts/PhyPrint')),
+    ("set site.css for print only", "stylesheet site.css carries media", lambda s: s.replace('<link rel="stylesheet" href="site.css">', '<link rel="stylesheet" href="site.css" media="print">')),
+    ("set site.css for screens only", "stylesheet site.css carries media", lambda s: s.replace('<link rel="stylesheet" href="site.css">', '<link rel="stylesheet" href="site.css" media="screen">')),
+    ("disable the kit's stylesheet", "stylesheet /phy_friends/lib/style/site/phy.css carries disabled", lambda s: s.replace('<link rel="stylesheet" href="/phy_friends/lib/style/site/phy.css">', '<link rel="stylesheet" href="/phy_friends/lib/style/site/phy.css" disabled>')),
+    # The contents line links every heading after the first, in order; the facts pair one to one.
+    ("drop a contents item", "contents links ['#publications', '#projects', '#education', '#service'] are not", lambda s: s.replace('  <li><a href="#experience">experience</a></li>\n', "")),
+    ("empty a contents item", "the contents line has an empty or extra item", lambda s: s.replace('<li><a href="#experience">experience</a></li>', "<li></li>")),
+    ("add an empty contents item", "the contents line has an empty or extra item", lambda s: s.replace('<li><a href="#service">service &amp; skills</a></li>', '<li><a href="#service">service &amp; skills</a></li>\n  <li></li>')),
+    ("reorder the contents", "contents links ['#publications', '#projects', '#experience', '#education', '#service'] are not",
+     lambda s: s.replace('<li><a href="#education">education</a></li>', "@@").replace('<li><a href="#experience">experience</a></li>', '<li><a href="#education">education</a></li>').replace("@@", '<li><a href="#experience">experience</a></li>')),
+    ("add an unpaired fact label", "the facts are not dt/dd pairs", lambda s: s.replace("</dd>\n  </dl>", "</dd>\n    <dt>reviewing</dt>\n  </dl>")),
+    ("add an unpaired trailing fact", "the facts are not dt/dd pairs", lambda s: s.replace("</dd>\n  </dl>", '</dd>\n    <dd class="print">ICPC</dd>\n  </dl>')),
 ]
+
+# site.css sets a face in its one .print .tail rule, read with its comments stripped, and nowhere else.
+TAIL_LINE = ".print .tail { font-family: var(--face); }"
+CSS_MUTATIONS = [
+    ("comment out the tail rule across lines", "site.css does not return a .tail inside .print to the hand",
+     lambda s: s.replace("so they are written. */\n" + TAIL_LINE, "so they are written.\n" + TAIL_LINE + " */")),
+    ("move the tail rule into the print media", "site.css does not return a .tail inside .print to the hand",
+     lambda s: s.replace(TAIL_LINE + "\n", "").replace("@media print {\n", "@media print {\n" + TAIL_LINE + "\n")),
+    ("override the tail's face later", "site.css sets a face outside its one .print .tail rule: .print .tail { font-family: inherit }", lambda s: s + "\n.print .tail { font-family: inherit; }\n"),
+    ("set a record's links in the print", "site.css sets a face outside its one .print .tail rule: .small a { font-family: var(--print) }", lambda s: s + "\n.small a { font-family: var(--print); }\n"),
+    ("reset a tail with all", "site.css sets a face outside its one .print .tail rule: .tail { all: unset }", lambda s: s + "\n.tail { all: unset; }\n"),
+]
+
+
+def probe(check, base: str, mutate, reason: str) -> tuple[bool, list]:
+    """Whether a planted mistake is caught for its stated reason. A mutation that changes nothing is a miss, and
+    so is a check that raises, whatever its message says: a crash is not a diagnosis."""
+    mutated = mutate(base)
+    if mutated == base:
+        return False, ["the mutation changed nothing"]
+    try:
+        found = check(mutated)
+    except Exception as e:  # noqa: BLE001
+        return False, [f"the check raised {type(e).__name__}: {e}"]
+    return any(reason in x for x in found), found
+
+
+def self_test(cv: CV, page: str, sitemap: str) -> int:
+    suites = [("index.html", page, lambda s: check_page(s, cv, sitemap), MUTATIONS),
+              ("site.css", (ROOT / "site.css").read_text(), check_site_css, CSS_MUTATIONS)]
+    bad = total = 0
+    for target, base, check, mutations in suites:
+        unmutated = check(base)
+        if unmutated:
+            print(f"{target} must pass unmutated first: {unmutated[:3]}")
+            return 1
+        for name, reason, mutate in mutations:
+            caught, found = probe(check, base, mutate, reason)
+            print(("caught " if caught else "MISSED ") + f"{target}: {name}" + ("" if caught else f": wanted {reason!r}, got {found[:3]}"))
+            bad, total = bad + (not caught), total + 1
+
+    # The harness itself: a check that raises is a miss even when its message names the reason.
+    def raises(_):
+        raise AssertionError("publication 1: title differs")
+    miss, _ = probe(raises, page, lambda s: s + " ", "publication 1: title differs")
+    print(("MISSED " if miss else "caught ") + "harness: a check that raises, naming the reason, counts as a miss")
+    bad, total = bad + miss, total + 1
+    print(f"{total - bad}/{total} mutations caught, each for its stated reason")
+    return 1 if bad else 0
 
 
 def main() -> int:
@@ -625,19 +781,7 @@ def main() -> int:
     page = (ROOT / "index.html").read_text()
     sitemap = (ROOT / "sitemap.xml").read_text()
     if "--self-test" in sys.argv:
-        bad = 0
-        assert not check_page(page, cv, sitemap), "the unmutated page must pass first"
-        for name, reason, mutate in MUTATIONS:
-            mutated = mutate(page)
-            try:
-                found = check_page(mutated, cv, sitemap) if mutated != page else ["the mutation changed nothing"]
-            except Exception as e:  # A crash is not a diagnosis.
-                found = [f"check_page raised {type(e).__name__}: {e}"]
-            caught = any(reason in x for x in found)
-            print(("caught " if caught else "MISSED ") + name + ("" if caught else f": wanted {reason!r}, got {found[:3]}"))
-            bad += not caught
-        print(f"{len(MUTATIONS) - bad}/{len(MUTATIONS)} mutations caught, each for its stated reason")
-        return 1 if bad else 0
+        return self_test(cv, page, sitemap)
     failures = check_page(page, cv, sitemap) + check_files(cv)
     for f in failures:
         print("FAIL", f)
