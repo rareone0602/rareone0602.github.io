@@ -50,14 +50,13 @@ body > footer ul { max-width: 756px; }
 .entries .where { grid-area: where; text-align: right; white-space: nowrap; }
 .entries .note-line { grid-area: note; }
 
-/* Service, competitions and skills: a label column and a value column. */
+/* Service and skills: a label column and a value column. */
 .facts { display: grid; grid-template-columns: 9em minmax(0, 1fr); column-gap: 1.4em; }
 .facts dd { margin: 0; }
 
 .print-only { display: none; }
 
-/* A hyphenated name never breaks at its hyphen, and "Round 2" or "Lean 4" never at its space (the
-   print's no-break space is wider than its space, so the record holds them together this way). */
+/* A hyphenated name never breaks at its hyphen. */
 .nw { white-space: nowrap; }
 
 @media (max-width: 720px) {

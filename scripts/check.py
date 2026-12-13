@@ -7,27 +7,35 @@ The CV repository (~/Research/cv, or $CV_DIR) is only read. The checks are:
      record field by field and in order: titles, names and dates keep their case, and links
      pair with the right paper.
   3. No invented text: every text fragment on the page is either main.tex text or a short
-     list of page chrome.
+     list of page chrome. A heading may be shortened to fit a phone's line (SHORT_HEADINGS).
   4. Metadata: the description, Open Graph text and JSON-LD are derived from main.tex.
   The one section not from main.tex, "projects & tools", must match PROJECTS below exactly:
   that list is the source for it, and each entry points at a public repository or page.
-  5. Integrity: fragment links resolve, <time> attributes agree with their text, the footer date
-     equals the sitemap's lastmod, and the CV PDF is byte-identical to main.pdf.
+  5. Integrity: the head links the kit's phy.css and then site.css, fragment links resolve, every
+     date in an entry is a <time> whose datetime is a real month or day and agrees with its text,
+     the footer date equals the sitemap's lastmod, and the CV PDF is byte-identical to main.pdf.
   6. A denylist of words that must not appear in any published file, read from a file kept
      outside this repository ($HOMEPAGE_DENYLIST, default ~/.config/homepage-site/denylist.txt,
      one word per line). The check fails when that file is missing.
-  7. Print and pencil (STYLE.md section 3): the record (each paper's title, authors and venue,
-     the projects' names, the entries and the facts) sits inside the kit's .print class, and
-     phy's own words (the name, the intro, the contacts, the contents line, the headings, the
-     research interests, the projects' descriptions, the links and badge beside a record, and
-     the footer) do not. Both faces are preloaded.
+  7. Print and pencil (STYLE.md section 3), text by text: every text in the record (each paper's
+     title, authors and venue, the projects' names, the entries and the facts) is drawn in the
+     kit's .print, and every other text on the page (phy's own words: the name, the intro, the
+     contacts, the contents line, the headings, the research interests, the projects'
+     descriptions, the links and badge beside a record, and the footer) in the hand. A .tail,
+     which site.css returns to the hand, is allowed only as the last child of a venue or project
+     line, and holds only its links, its badge and dots. Both faces are preloaded the way
+     @font-face fetches them (crossorigin, anonymous).
+  The containers these checks read (the header, the contents line, each section's list, the
+  footer) must all be there: a missing one fails by name, and the page is not checked further.
 
-`check.py --self-test` mutates the page in known ways and confirms that each mutation fails.
+`check.py --self-test` mutates the page in known ways and confirms that each mutation fails, and
+fails for its stated reason.
 Exit status is 0 when every check passes and 1 otherwise.
 """
 
 from __future__ import annotations
 
+import datetime
 import hashlib
 import html
 import json
@@ -66,8 +74,11 @@ PROJECTS = [
      [("https://github.com/rareone0602/BMVC-shadow", "code")]),
 ]
 ALLOWED_EXTERNAL |= {url for _, _, links in PROJECTS for url, _ in links}
+# A heading the page shortens, so that it takes one line on a phone (a heading is two rules tall, so a
+# wrapped one leaves a blank rule between its lines). The labels under it keep main.tex's words.
+SHORT_HEADINGS = {"service, competitions & skills": "service & skills"}
 # Page text that is not CV content: labels, the footer and the CV link.
-CHROME = {
+CHROME = set(SHORT_HEADINGS.values()) | {
     "cv (pdf)", "updated", "set in Shantell Sans, by Shantell Martin and Arrow Type, under the",
     "SIL Open Font License", "rareone0602.github.io", "oral", PROJECTS_HEADING,
     "the record in New Computer Modern Book, by Antonis Tsolomitis, as PhyPrint under the", "GUST Font License",
@@ -146,6 +157,41 @@ def parse(page: str) -> Node:
 
 def norm(s: str) -> str:
     return re.sub(r"\s+", " ", s.replace("\u00a0", " ")).strip()
+
+
+def texts(node: Node):
+    """(parent element, text) for each text under node, in document order."""
+    for c in node.children:
+        if isinstance(c, str):
+            yield node, c
+        else:
+            yield from texts(c)
+
+
+def under(n: Node, tags: set, stop: Node) -> bool:
+    """Whether n, or an ancestor of it below stop, is one of tags."""
+    while n is not None and n is not stop:
+        if n.tag in tags:
+            return True
+        n = n.parent
+    return False
+
+
+def in_print(n: Node) -> bool:
+    """Whether site.css draws n in the print: inside .print, unless a .tail nearer to it returns it to the hand."""
+    while n is not None:
+        if "tail" in n.classes():
+            return False
+        if "print" in n.classes():
+            return True
+        n = n.parent
+    return False
+
+
+def tail_of(p: Node):
+    """A venue or project line's tail, the span.tail holding the links and badge beside the record: its last child."""
+    last = next((c for c in reversed(p.children) if not isinstance(c, str) or c.strip()), None)
+    return last if isinstance(last, Node) and last.tag == "span" and "tail" in last.classes() else None
 
 
 # ---------------------------------------------------------------- the CV source
@@ -252,39 +298,66 @@ def head_links(root: Node) -> list:
 def check_page(page: str, cv: CV, sitemap: str) -> list[str]:
     f: list[str] = []
     root = parse(page)
-    body = root.find("body")
     expect = lambda ok, msg: ok or f.append(msg)  # noqa: E731
 
+    # The containers every check below reads. A missing one fails by name and the page is not checked
+    # further, since a check that cannot find its container would otherwise pass silently or crash.
+    head, body = root.find("head"), root.find("body")
+    doc = body.find("div", "doc") if body else None
+    sec = {h.attrs.get("id"): h.parent for h in doc.find_all("h2")} if doc else {}
+    child = lambda parent, tag, cls=None: parent.find(tag, cls) if parent else None  # noqa: E731
+    header = child(body, "header")
+    need = {
+        "<head>": head,
+        "the header": header,
+        "the name (header h1)": child(header, "h1"),
+        "the intro (header p.intro)": child(header, "p", "intro"),
+        "the contact line (header ul.contact)": child(header, "ul", "contact"),
+        "the contents line (.doc > nav[aria-label=Contents])":
+            next((n for n in (doc.kids("nav") if doc else []) if n.attrs.get("aria-label") == "Contents"), None),
+        "the research interests (section #interests > p)": next(iter(sec["interests"].kids("p")), None) if "interests" in sec else None,
+        "the papers (section #publications > ol.pubs)": child(sec.get("publications"), "ol", "pubs"),
+        "the projects (section #projects > ul.projects)": child(sec.get("projects"), "ul", "projects"),
+        "the education entries (section #education > ul.entries)": child(sec.get("education"), "ul", "entries"),
+        "the experience entries (section #experience > ul.entries)": child(sec.get("experience"), "ul", "entries"),
+        "the facts (section #service > dl.facts)": child(sec.get("service"), "dl", "facts"),
+        "the footer": child(body, "footer"),
+    }
+    missing = [f"missing: {what}" for what, node in need.items() if node is None]
+    if missing:
+        return missing
+    intro, contact_list, nav, interests, pubs, projects, education, experience, facts, footer = list(need.values())[3:]
+
     # 1. Header.
-    header = body.find("header")
     expect(header.find("h1").clean() == cv.name, "h1 is not the CV's name")
-    expect(header.find("p", "intro").clean() == cv.tagline, "intro is not main.tex's line under the name, verbatim")
-    contact = [(a.attrs.get("href"), a.clean()) for a in header.find("ul", "contact").find_all("a")]
+    expect(intro.clean() == cv.tagline, "intro is not main.tex's line under the name, verbatim")
+    contact = [(a.attrs.get("href"), a.clean()) for a in contact_list.find_all("a")]
     for (url, text), got in zip(cv.contacts, contact):
         expect(got == (url, chrome_text(text) if "." not in text else text), f"contact link {got} != {(url, text)}")
-    for a in header.find("ul", "contact").find_all("a"):
+    for a in contact_list.find_all("a"):
         if a.attrs.get("href", "").startswith("https://"):
             expect(a.attrs.get("rel") == "me", f"profile link {a.attrs.get('href')} lacks rel=me")
     expect(len(contact) == len(cv.contacts) + 1 and contact[-1][0] == PDF_NAME, "contact line is not the CV's links plus the CV PDF")
 
-    # Sections: the CV's headings, as chrome.
+    # Sections: the CV's headings, as chrome, one shortened to fit a phone's line.
     h2s = [h.clean() for h in body.find_all("h2")]
-    expect(sorted(h for h in h2s if h != PROJECTS_HEADING) == sorted(chrome_text(s) for s in cv.sections),
-           f"section headings {h2s} differ from main.tex")
-    sec = {h.attrs.get("id"): h.parent for h in body.find_all("h2")}
+    want_h2s = [SHORT_HEADINGS.get(chrome_text(s), chrome_text(s)) for s in cv.sections]
+    expect(sorted(h for h in h2s if h != PROJECTS_HEADING) == sorted(want_h2s), f"section headings {h2s} differ from main.tex")
+    expect(interests.clean() == cv.interests, "research interests differ from main.tex")
 
-    interests = sec.get("interests")
-    expect(interests is not None and interests.kids("p")[0].clean() == cv.interests, "research interests differ from main.tex")
-
-    # 2. Publications.
-    items = body.find("ol", "pubs").kids("li")
+    # 2. Publications: each a title, an authors line and a venue line, whose tail holds the links and badge.
+    items, papers = pubs.kids("li"), []
     expect(len(items) == len(cv.pubs), "publication count differs")
     for n, (li, pub) in enumerate(zip(items, cv.pubs), 1):
         ps = li.kids("p")
+        if len(ps) != 3:
+            f.append(f"publication {n}: not a title, an authors line and a venue line")
+            continue
+        papers.append(ps)
         expect(ps[0].clean() == pub["title"], f"publication {n}: title differs")
         expect(ps[1].clean() == pub["authors"], f"publication {n}: authors differ")
         expect([s.clean() for s in ps[1].find_all("strong")] == ["P.-H. Yeh"], f"publication {n}: own name not marked once")
-        tail = ps[2].find("span", "tail")
+        tail = tail_of(ps[2])
         venue = norm("".join(c if isinstance(c, str) else c.text() for c in ps[2].children if c is not tail))
         expect(venue == pub["venue"].rstrip(", "), f"publication {n}: venue differs")
         badges = [s.clean() for s in tail.find_all("strong")] if tail else []
@@ -293,58 +366,51 @@ def check_page(page: str, cv: CV, sitemap: str) -> list[str]:
         want = [(u, t if t.startswith("arXiv:") else chrome_text(t)) for u, t in pub["links"]]
         expect(links == want, f"publication {n}: links {links} != {want}")
 
-    # Projects and tools.
+    # Projects and tools: each a name and a description line, whose tail holds the links.
     h2_ids = [h.attrs.get("id") for h in body.find_all("h2")]
     expect(len(h2_ids) == len(set(h2_ids)), "duplicate section ids")
     expect(len(body.find_all("ul", "projects")) == 1, "there must be exactly one projects list")
-    s = sec.get("projects")
-    lis = s.find("ul", "projects").kids("li") if s else []
+    lis, tools = projects.kids("li"), []
     expect(len(lis) == len(PROJECTS), "projects: entry count differs from PROJECTS")
     for n, (li, (title, desc, links)) in enumerate(zip(lis, PROJECTS), 1):
         ps = li.kids("p")
-        tail = ps[1].find("span", "tail")
+        if len(ps) != 2:
+            f.append(f"projects {n}: not a name and a description line")
+            continue
+        tools.append(ps)
+        tail = tail_of(ps[1])
         got_desc = norm("".join(c if isinstance(c, str) else c.text() for c in ps[1].children if c is not tail))
         expect(ps[0].clean() == title and got_desc == desc, f"projects {n}: text differs from PROJECTS")
         got_links = [(a.attrs.get("href"), a.clean()) for a in li.find_all("a")]
         expect(got_links == links, f"projects {n}: links {got_links} != {links}")
 
-    # 7. Print and pencil: the record in print, phy's own words in the hand.
-    def in_print(n):
+    # 7. Print and pencil, text by text: the record in print, every other text on the page in the hand.
+    record = [p for ps in papers for p in ps] + [ps[0] for ps in tools]
+    record += education.kids("li") + experience.kids("li") + facts.kids("dd")
+    tails = [t for t in [tail_of(ps[2]) for ps in papers] + [tail_of(ps[1]) for ps in tools] if t]
+    record_ids, tail_ids = {id(n) for n in record}, {id(n) for n in tails}
+
+    def is_record(n):
         while n is not None:
-            if "tail" in n.classes():
+            if id(n) in tail_ids:
                 return False
-            if "print" in n.classes():
+            if id(n) in record_ids:
                 return True
             n = n.parent
         return False
-    record, hand = [], [header, body.find("nav"), body.find("footer")] + body.find_all("h2")
-    hand += interests.kids("p") if interests else []
-    for li in items:
-        ps = li.kids("p")
-        record += ps[:3]
-        hand += ps[2].find_all("span", "tail")[:1]
-    for li in lis:
-        ps = li.kids("p")
-        record.append(ps[0])
-        hand.append(ps[1])
-    for ul in body.find_all("ul", "entries"):
-        record += ul.find_all("p")
-    facts = body.find("dl", "facts")
-    record += facts.kids("dd") if facts else []
-    hand += facts.kids("dt") if facts else []
-    for n in record:
-        expect(in_print(n), f"record not in print: {n.clean()[:40]!r}")
-    for n in filter(None, hand):
-        expect(not in_print(n) and not n.find_all(cls="print"), f"phy's own words set in print: {n.clean()[:40]!r}")
-    preloads = {l.attrs.get("href"): l.attrs for l in head_links(root) if l.attrs.get("rel") == "preload"}
-    for font in FONTS:
-        a = preloads.get(KIT + font, {})
-        expect(a.get("as") == "font" and a.get("type") == "font/woff2" and "crossorigin" in a, f"{font} is not preloaded")
+    for parent, t in texts(body):
+        if parent.tag in ("script", "style") or not norm(t):
+            continue
+        if is_record(parent) != in_print(parent):
+            f.append(f"{'record in the hand' if is_record(parent) else 'the hand set in print'}: {norm(t)[:40]!r}")
+    for tail in tails:
+        for parent, t in texts(tail):
+            if not under(parent, {"a", "strong"}, tail.parent) and norm(t).strip("· "):
+                f.append(f"a tail holds more than its links, badge and dots: {norm(t)[:40]!r}")
 
-    # Education and experience.
-    def entries(section_id, records, fields):
-        s = sec.get(section_id)
-        lis = s.find("ul", "entries").kids("li") if s else []
+    # Education and experience. Every date in an entry is a <time>; only the dash and "present" stand outside one.
+    def entries(section_id, ul, records, fields):
+        lis = ul.kids("li")
         expect(len(lis) == len(records), f"{section_id}: entry count differs")
         for n, (li, rec) in enumerate(zip(lis, records), 1):
             for k in fields:
@@ -352,13 +418,14 @@ def check_page(page: str, cv: CV, sitemap: str) -> list[str]:
                 got = node.clean() if node else None
                 want = rec[k]
                 expect(got == want, f"{section_id} {n}: {k} {got!r} != {want!r}")
-    entries("education", cv.education, ["what", "when", "sub", "where", "note"])
-    entries("experience", cv.jobs, ["what", "sub", "when"])
+                if k == "when" and node is not None:
+                    loose = "".join(t for parent, t in texts(node) if not under(parent, {"time"}, li))
+                    expect(not re.sub(r"present|[\s–]", "", loose), f"{section_id} {n}: a date outside <time>: {norm(loose)!r}")
+    entries("education", education, cv.education, ["what", "when", "sub", "where", "note"])
+    entries("experience", experience, cv.jobs, ["what", "sub", "when"])
 
-    s = sec.get("service")
-    dl = s.find("dl") if s else None
-    got = list(zip([d.clean() for d in dl.kids("dt")], [d.clean() for d in dl.kids("dd")])) if dl else []
-    expect(got == [(chrome_text(a), b) for a, b in cv.facts], "service, competitions & skills rows differ")
+    got = list(zip([d.clean() for d in facts.kids("dt")], [d.clean() for d in facts.kids("dd")]))
+    expect(got == [(chrome_text(a), b) for a, b in cv.facts], "service rows differ from main.tex")
 
     # 3. No invented text.
     corpus = cv.corpus.lower()
@@ -376,7 +443,6 @@ def check_page(page: str, cv: CV, sitemap: str) -> list[str]:
             f.append(f"text not in main.tex or the chrome list: {t!r}")
 
     # 4. Metadata.
-    head = root.find("head")
     metas = {m.attrs.get("name") or m.attrs.get("property"): m.attrs.get("content", "") for m in head.find_all("meta")}
     interests_lc = cv.interests[0].lower() + cv.interests[1:]
     expect(metas.get("description") == f"{cv.name}, {cv.tagline}. Research interests: {interests_lc}",
@@ -400,10 +466,17 @@ def check_page(page: str, cv: CV, sitemap: str) -> list[str]:
     expect(ld.get("affiliation", {}).get("name") == cv.education[0]["what"], "JSON-LD affiliation differs")
     expect([a["name"] for a in ld.get("alumniOf", [])] == [e["what"] for e in cv.education[1:]], "JSON-LD alumniOf differs")
 
-    # 5. Links, fragments, times.
+    # 5. The head's stylesheets and preloads, links, fragments and times. Both faces are preloaded the way
+    # @font-face fetches a font, with anonymous CORS, or the browser downloads each twice.
+    sheets = [l.attrs.get("href") for l in head_links(root) if l.attrs.get("rel") == "stylesheet"]
+    expect(sheets == [KIT + "phy.css", "site.css"], f"stylesheets {sheets} are not the kit's phy.css, then site.css")
+    preloads = {l.attrs.get("href"): l.attrs for l in head_links(root) if l.attrs.get("rel") == "preload"}
+    for font in FONTS:
+        a = preloads.get(KIT + font, {})
+        expect(a.get("as") == "font" and a.get("type") == "font/woff2" and a.get("crossorigin") in ("", "anonymous"),
+               f"{font} is not preloaded as a font/woff2 font with anonymous crossorigin")
     ids = {n.attrs["id"] for n in root.walk() if "id" in n.attrs}
-    nav = body.find("nav")
-    for a in (nav.find_all("a") if nav else []):
+    for a in nav.find_all("a"):
         target = next((h for h in body.find_all("h2") if "#" + h.attrs.get("id", "") == a.attrs.get("href")), None)
         expect(target is not None and target.clean() == a.clean(), f"contents link {a.clean()!r} does not lead to its heading")
     for n in root.walk():
@@ -423,11 +496,18 @@ def check_page(page: str, cv: CV, sitemap: str) -> list[str]:
     for t in root.find_all("time"):
         dt, text = t.attrs.get("datetime", ""), t.clean()
         m = re.fullmatch(r"(\d{4})-(\d{2})(?:-(\d{2}))?", dt)
-        month = MONTHS[int(m.group(2)) - 1] if m else ""
+        try:
+            day = datetime.date(int(m.group(1)), int(m.group(2)), int(m.group(3) or 1)) if m else None
+        except ValueError:  # Month 00 or 13, day 31 of a short month, and the like.
+            day = None
+        if day is None:
+            f.append(f"<time datetime={dt!r}> is not a real year-month or date")
+            continue
+        month = MONTHS[day.month - 1]
         month = month.capitalize() if in_print(t) else month  # The record keeps main.tex's case; the hand writes lower case.
-        want = (f"{int(m.group(3))} " if m and m.group(3) else "") + (f"{month} {m.group(1)}" if m else "")
+        want = (f"{day.day} " if m.group(3) else "") + f"{month} {m.group(1)}"
         expect(text == want, f"<time datetime={dt!r}> reads {text!r}")
-    updated = body.find("footer").find("time")
+    updated = footer.find("time")
     lastmod = re.search(r"<lastmod>([^<]+)</lastmod>", sitemap)
     expect(updated is not None and lastmod is not None and updated.attrs.get("datetime") == lastmod.group(1),
            "footer date differs from sitemap lastmod")
@@ -445,6 +525,8 @@ def check_files(cv: CV) -> list[str]:
     if "_templates" in sitemap:
         f.append("sitemap.xml lists a template")
     page = (ROOT / "index.html").read_text()
+    if not re.search(r"^\.print \.tail \{ font-family: var\(--face\); \}", (ROOT / "site.css").read_text(), re.M):
+        f.append("site.css does not return a .tail inside .print to the hand, as in_print() assumes")
     pdf, src = ROOT / PDF_NAME, CV_DIR / "main.pdf"
     if hashlib.sha256(pdf.read_bytes()).digest() != hashlib.sha256(src.read_bytes()).digest():
         f.append(f"{PDF_NAME} differs from the CV repository's main.pdf (run scripts/sync-cv.sh)")
@@ -476,42 +558,65 @@ def check_files(cv: CV) -> list[str]:
 
 # ---------------------------------------------------------------- self-test
 
+# Each planted mistake: its name, a part of the failure it must cause, and the change to the page.
 MUTATIONS = [
-    ("swap two publication links", lambda s: s.replace("2410.05760", "@@").replace("2307.08076", "2410.05760").replace("@@", "2307.08076")),
-    ("swap education places", lambda s: s.replace("Taipei, Taiwan", "@@").replace("Hsinchu, Taiwan", "Taipei, Taiwan").replace("@@", "Hsinchu, Taiwan")),
-    ("drop the oral badge", lambda s: s.replace("<strong>oral</strong> · ", "")),
-    ("move the oral badge", lambda s: s.replace("<strong>oral</strong> · ", "").replace("ICLR), 2025<span class=\"tail\"><span class=\"sep\" aria-hidden=\"true\"> · </span>", "ICLR), 2025<span class=\"tail\"><span class=\"sep\" aria-hidden=\"true\"> · </span><strong>oral</strong> · ")),
-    ("change an affiliation", lambda s: s.replace("<p class=\"sub\">Academia Sinica, Taipei</p>", "<p class=\"sub\">Academia Sinica, Taiwan</p>")),
-    ("wrong datetime", lambda s: s.replace('datetime="2023-08"', 'datetime="2023-09"')),
-    ("broken fragment", lambda s: s.replace('href="#education"', 'href="#educaton"')),
-    ("change a JSON-LD profile", lambda s: s.replace('"https://github.com/rareone0602",', '"https://github.com/someone",')),
-    ("change title capitalisation", lambda s: s.replace("Most of a Formal Proof is Forced</p>", "Most of a formal proof is forced</p>")),
-    ("invent a sentence", lambda s: s.replace("</ol>", "<p>Winner of a best paper award.</p></ol>", 1)),
-    ("paraphrase the intro", lambda s: s.replace('<p class="intro">', '<p class="intro">I work on formal mathematics. ')),
-    ("change a date", lambda s: s.replace("Jul 2023</time>", "Jun 2023</time>")),
-    ("lower-case a record date", lambda s: s.replace(">Aug 2025</time>", ">aug 2025</time>")),
-    ("drop the first project's page link", lambda s: s.replace(' · <a href="https://rareone0602.github.io/Demon_page/" data-print-url>project page</a>', "")),
-    ("stale footer date", lambda s: re.sub(r'(<li>updated <time datetime=")(\d{4})(-\d{2}-\d{2}">\d+ [a-z]{3} )\2(</time>)',
+    ("swap two publication links", "publication 3: links", lambda s: s.replace("2410.05760", "@@").replace("2307.08076", "2410.05760").replace("@@", "2307.08076")),
+    ("swap education places", "education 2: where", lambda s: s.replace("Taipei, Taiwan", "@@").replace("Hsinchu, Taiwan", "Taipei, Taiwan").replace("@@", "Hsinchu, Taiwan")),
+    ("drop the oral badge", "publication 5: badge differs", lambda s: s.replace("<strong>oral</strong> · ", "")),
+    ("move the oral badge", "publication 3: badge differs", lambda s: s.replace("<strong>oral</strong> · ", "").replace("ICLR), 2025<span class=\"tail\"><span class=\"sep\" aria-hidden=\"true\"> · </span>", "ICLR), 2025<span class=\"tail\"><span class=\"sep\" aria-hidden=\"true\"> · </span><strong>oral</strong> · ")),
+    ("change an affiliation", "experience 2: sub", lambda s: s.replace("<p class=\"sub\">Academia Sinica, Taipei</p>", "<p class=\"sub\">Academia Sinica, Taiwan</p>")),
+    ("wrong datetime", "<time datetime='2023-09'> reads", lambda s: s.replace('datetime="2023-08"', 'datetime="2023-09"')),
+    ("broken fragment", "fragment link to missing id: #educaton", lambda s: s.replace('href="#education"', 'href="#educaton"')),
+    ("change a JSON-LD profile", "JSON-LD sameAs differs", lambda s: s.replace('"https://github.com/rareone0602",', '"https://github.com/someone",')),
+    ("change title capitalisation", "publication 1: title differs", lambda s: s.replace("Most of a Formal Proof is Forced</p>", "Most of a formal proof is forced</p>")),
+    ("invent a sentence", "text not in main.tex or the chrome list: 'Winner", lambda s: s.replace("</ol>", "<p>Winner of a best paper award.</p></ol>", 1)),
+    ("paraphrase the intro", "intro is not main.tex's line", lambda s: s.replace('<p class="intro">', '<p class="intro">I work on formal mathematics. ')),
+    ("change a date", "reads 'Jun 2023'", lambda s: s.replace("Jul 2023</time>", "Jun 2023</time>")),
+    ("lower-case a record date", "reads 'aug 2025'", lambda s: s.replace(">Aug 2025</time>", ">aug 2025</time>")),
+    ("drop the first project's page link", "projects 1: links", lambda s: s.replace(' · <a href="https://rareone0602.github.io/Demon_page/" data-print-url>project page</a>', "")),
+    ("stale footer date", "footer date differs from sitemap lastmod", lambda s: re.sub(r'(<li>updated <time datetime=")(\d{4})(-\d{2}-\d{2}">\d+ [a-z]{3} )\2(</time>)',
                                            lambda m: f"{m.group(1)}{int(m.group(2)) - 1}{m.group(3)}{int(m.group(2)) - 1}{m.group(4)}", s)),
-    ("change the canonical", lambda s: s.replace('<link rel="canonical" href="https://rareone0602.github.io/">', '<link rel="canonical" href="https://example.org/">')),
-    ("change og:image", lambda s: s.replace('content="https://rareone0602.github.io/og.png"', 'content="https://rareone0602.github.io/apple-touch-icon.png"')),
-    ("change the JSON-LD url", lambda s: s.replace('"url": "https://rareone0602.github.io/"', '"url": "https://rareone0602.github.io/x"')),
-    ("swap two contents targets", lambda s: s.replace('href="#education">', '@@').replace('href="#experience">', 'href="#education">').replace('@@', 'href="#experience">')),
-    ("change the description", lambda s: s.replace('content="Po-Hung Yeh, ', 'content="Po-Hung Yeh is ')),
-    ("change a project link", lambda s: s.replace('href="https://github.com/rareone0602/BMVC-shadow"', 'href="https://github.com/rareone0602/BMVC"')),
-    ("drop rel=me", lambda s: s.replace('<a rel="me" href="https://github.com/rareone0602">', '<a href="https://github.com/rareone0602">')),
-    ("add a project link", lambda s: s.replace('>code</a></span></p>', '>code</a> · <a href="https://github.com/rareone0602/BMVC-shadow">demo</a></span></p>', 1)),
-    ("duplicate the projects section", lambda s: s.replace('<section aria-labelledby="education">', s[s.index('<section aria-labelledby="projects">'):s.index('<section aria-labelledby="education">')] + '<section aria-labelledby="education">')),
-    ("mistype the JSON-LD script", lambda s: s.replace('<script type="application/ld+json">', '<script type="text/plain">')),
-    ("link an untracked file", lambda s: s.replace('href="cv.pdf" type="application/pdf">cv (pdf)', 'href="CONTENT_TODO.local.md">cv (pdf)')),
-    ("drop the Person type", lambda s: s.replace('"@type": "Person"', '"@type": "Thing"')),
-    ("set a heading in print", lambda s: s.replace('<h2 id="publications">', '<h2 id="publications" class="print">')),
-    ("set the papers in the hand", lambda s: s.replace('<ol class="pubs print" role="list">', '<ol class="pubs" role="list">')),
-    ("set a fact in the hand", lambda s: s.replace('<dd class="print">ICLR', '<dd>ICLR')),
-    ("set a project's description in print", lambda s: s.replace('<p class="small">Core module', '<p class="small print">Core module')),
-    ("drop the print's preload", lambda s: re.sub(r'<link rel="preload" href="[^"]*PhyPrint[^"]*"[^>]*>\n', "", s)),
-    ("embellish a project", lambda s: s.replace("Core module of the BMVC 2023 paper", "Full code of the BMVC 2023 paper")),
-    ("uncomment an empty identity slot", lambda s: s.replace("<!-- Identity slots", "<!-- x -->\n<li><a rel=\"me\" href=\"https://orcid.org/XXXX-XXXX-XXXX-XXXX\">orcid</a></li>\n<!-- Identity slots")),
+    ("change the canonical", "canonical is not the site root", lambda s: s.replace('<link rel="canonical" href="https://rareone0602.github.io/">', '<link rel="canonical" href="https://example.org/">')),
+    ("change og:image", "og:image is not the site's og.png", lambda s: s.replace('content="https://rareone0602.github.io/og.png"', 'content="https://rareone0602.github.io/apple-touch-icon.png"')),
+    ("change the JSON-LD url", "JSON-LD url is not the site root", lambda s: s.replace('"url": "https://rareone0602.github.io/"', '"url": "https://rareone0602.github.io/x"')),
+    ("swap two contents targets", "contents link 'education' does not lead", lambda s: s.replace('href="#education">', '@@').replace('href="#experience">', 'href="#education">').replace('@@', 'href="#experience">')),
+    ("change the description", "meta description is not built", lambda s: s.replace('content="Po-Hung Yeh, ', 'content="Po-Hung Yeh is ')),
+    ("change a project link", "projects 2: links", lambda s: s.replace('href="https://github.com/rareone0602/BMVC-shadow"', 'href="https://github.com/rareone0602/BMVC"')),
+    ("drop rel=me", "lacks rel=me", lambda s: s.replace('<a rel="me" href="https://github.com/rareone0602">', '<a href="https://github.com/rareone0602">')),
+    ("add a project link", "projects 2: links", lambda s: s.replace('>code</a></span></p>', '>code</a> · <a href="https://github.com/rareone0602/BMVC-shadow">demo</a></span></p>', 1)),
+    ("duplicate the projects section", "there must be exactly one projects list", lambda s: s.replace('<section aria-labelledby="education">', s[s.index('<section aria-labelledby="projects">'):s.index('<section aria-labelledby="education">')] + '<section aria-labelledby="education">')),
+    ("mistype the JSON-LD script", "exactly one application/ld+json script", lambda s: s.replace('<script type="application/ld+json">', '<script type="text/plain">')),
+    ("link an untracked file", "local link target is not a tracked file: CONTENT_TODO.local.md", lambda s: s.replace('href="cv.pdf" type="application/pdf">cv (pdf)', 'href="CONTENT_TODO.local.md">cv (pdf)')),
+    ("drop the Person type", "JSON-LD is not a schema.org Person", lambda s: s.replace('"@type": "Person"', '"@type": "Thing"')),
+    ("set a heading in print", "the hand set in print: 'publications'", lambda s: s.replace('<h2 id="publications">', '<h2 id="publications" class="print">')),
+    ("set the papers in the hand", "record in the hand: 'Most of a Formal Proof is Forced'", lambda s: s.replace('<ol class="pubs print" role="list">', '<ol class="pubs" role="list">')),
+    ("set a fact in the hand", "record in the hand: 'ICLR 2025, ICLR 2026'", lambda s: s.replace('<dd class="print">ICLR', '<dd>ICLR')),
+    ("set a project's description in print", "the hand set in print: 'Core module", lambda s: s.replace('<p class="small">Core module', '<p class="small print">Core module')),
+    ("drop the print's preload", "PhyPrint-Latin.woff2 is not preloaded", lambda s: re.sub(r'<link rel="preload" href="[^"]*PhyPrint[^"]*"[^>]*>\n', "", s)),
+    ("embellish a project", "projects 2: text differs", lambda s: s.replace("Core module of the BMVC 2023 paper", "Full code of the BMVC 2023 paper")),
+    ("uncomment an empty identity slot", "contact line is not the CV's links", lambda s: s.replace("<!-- Identity slots", "<!-- x -->\n<li><a rel=\"me\" href=\"https://orcid.org/XXXX-XXXX-XXXX-XXXX\">orcid</a></li>\n<!-- Identity slots")),
+    # A .tail returns its text to the hand, so a record fragment wrapped in one leaves the print.
+    ("hide part of a title in a tail", "record in the hand: 'Formal Proof'", lambda s: s.replace("Most of a Formal Proof is Forced</p>", 'Most of a <span class="tail">Formal Proof</span> is Forced</p>')),
+    ("hide an author in a tail", "record in the hand: 'L. Ong'", lambda s: s.replace(", L. Ong</p>", ', <span class="tail">L. Ong</span></p>', 1)),
+    ("hide a venue in a second tail", "record in the hand: 'ICML 2026 Workshop on AI for Math'", lambda s: s.replace(">ICML 2026 Workshop on AI for Math<", '><span class="tail">ICML 2026 Workshop on AI for Math</span><')),
+    ("hide a project's name in a tail", "record in the hand: 'Sampling Demons'", lambda s: s.replace('<p class="title print">Sampling Demons</p>', '<p class="title print"><span class="tail">Sampling Demons</span></p>')),
+    ("hide an entry's date in a tail", "record in the hand: 'Aug 2025'", lambda s: s.replace('<p class="when"><time datetime="2025-08">Aug 2025</time>', '<p class="when"><span class="tail"><time datetime="2025-08">Aug 2025</time></span>')),
+    ("hide a fact in a tail", "record in the hand: 'PyTorch'", lambda s: s.replace("PyTorch</dd>", '<span class="tail">PyTorch</span></dd>')),
+    ("write the record into a tail's dots", "a tail holds more than its links, badge and dots: '· 2023 ·'", lambda s: s.replace('<span class="sep" aria-hidden="true"> · </span><strong>oral</strong>', '<span class="sep" aria-hidden="true"> · 2023 · </span><strong>oral</strong>')),
+    ("set the footer in print", "the hand set in print: 'updated'", lambda s: s.replace("<footer>", '<footer class="print">')),
+    # A container that is gone fails by name rather than letting its checks pass unseen.
+    ("drop the facts", "missing: the facts", lambda s: re.sub(r'<dl class="facts">.*?</dl>\n', "", s, flags=re.S)),
+    ("drop the contents line", "missing: the contents line", lambda s: re.sub(r'<nav aria-label="Contents">.*?</nav>\n', "", s, flags=re.S)),
+    ("drop the experience entries", "missing: the experience entries", lambda s: re.sub(r'(<h2 id="experience">experience</h2>\n)\s*<ul class="entries print" role="list">.*?</ul>\n', r"\1", s, flags=re.S)),
+    ("drop the footer", "missing: the footer", lambda s: re.sub(r"<footer>.*?</footer>\n", "", s, flags=re.S)),
+    # Dates and the head.
+    ("leave an entry's date outside <time>", "education 1: a date outside <time>: 'Aug 2025 – present'", lambda s: s.replace('<time datetime="2025-08">Aug 2025</time>', "Aug 2025")),
+    ("give a date month 00", "<time datetime='2023-00'> is not a real year-month", lambda s: s.replace('datetime="2023-08"', 'datetime="2023-00"')),
+    ("give a date month 13", "<time datetime='2023-13'> is not a real year-month", lambda s: s.replace('datetime="2023-08"', 'datetime="2023-13"')),
+    ("drop site.css", "are not the kit's phy.css, then site.css", lambda s: s.replace('<link rel="stylesheet" href="site.css">\n', "")),
+    ("drop the kit's stylesheet", "are not the kit's phy.css, then site.css", lambda s: s.replace('<link rel="stylesheet" href="/phy_friends/lib/style/site/phy.css">\n', "")),
+    ("preload the hand with credentials", "ShantellSans-Latin.woff2 is not preloaded", lambda s: s.replace('ShantellSans-Latin.woff2" as="font" type="font/woff2" crossorigin>', 'ShantellSans-Latin.woff2" as="font" type="font/woff2" crossorigin="use-credentials">')),
+    ("restore the long heading", "section headings", lambda s: s.replace('<h2 id="service">service &amp; skills</h2>', '<h2 id="service">service, competitions &amp; skills</h2>')),
 ]
 
 
@@ -522,12 +627,16 @@ def main() -> int:
     if "--self-test" in sys.argv:
         bad = 0
         assert not check_page(page, cv, sitemap), "the unmutated page must pass first"
-        for name, mutate in MUTATIONS:
+        for name, reason, mutate in MUTATIONS:
             mutated = mutate(page)
-            caught = mutated != page and check_page(mutated, cv, sitemap)
-            print(("caught " if caught else "MISSED ") + name)
+            try:
+                found = check_page(mutated, cv, sitemap) if mutated != page else ["the mutation changed nothing"]
+            except Exception as e:  # A crash is not a diagnosis.
+                found = [f"check_page raised {type(e).__name__}: {e}"]
+            caught = any(reason in x for x in found)
+            print(("caught " if caught else "MISSED ") + name + ("" if caught else f": wanted {reason!r}, got {found[:3]}"))
             bad += not caught
-        print(f"{len(MUTATIONS) - bad}/{len(MUTATIONS)} mutations caught")
+        print(f"{len(MUTATIONS) - bad}/{len(MUTATIONS)} mutations caught, each for its stated reason")
         return 1 if bad else 0
     failures = check_page(page, cv, sitemap) + check_files(cv)
     for f in failures:
