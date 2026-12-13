@@ -52,10 +52,10 @@ TRACKED = set(subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output
 # The projects & tools section: (title, description, [(url, label)]). Each URL is public.
 PROJECTS_HEADING = "projects & tools"
 PROJECTS = [
-    ("Sampling Demons", "Legacy implementation of the ICLR 2025 paper, and its project page",
+    ("Sampling Demons", "Code for the ICLR 2025 paper, and its project page",
      [("https://github.com/rareone0602/demon", "code"),
       ("https://rareone0602.github.io/Demon_page/", "project page")]),
-    ("Differentiable shadow estimation", "Code for the BMVC 2023 paper; the core module is released",
+    ("Differentiable shadow estimation", "Core module of the BMVC 2023 paper",
      [("https://github.com/rareone0602/BMVC-shadow", "code")]),
     ("House style", "The style guide this page is set in: Shantell Sans on lined paper, in graphite",
      [("https://raw.githubusercontent.com/rareone0602/phy_friends/main/STYLE.md", "STYLE.md")]),
@@ -463,7 +463,7 @@ MUTATIONS = [
     ("mistype the JSON-LD script", lambda s: s.replace('<script type="application/ld+json">', '<script type="text/plain">')),
     ("link an untracked file", lambda s: s.replace('href="cv.pdf" type="application/pdf">cv (pdf)', 'href="CONTENT_TODO.local.md">cv (pdf)')),
     ("drop the Person type", lambda s: s.replace('"@type": "Person"', '"@type": "Thing"')),
-    ("embellish a project", lambda s: s.replace("the core module is released", "the full code is released")),
+    ("embellish a project", lambda s: s.replace("Core module of the BMVC 2023 paper", "Full code of the BMVC 2023 paper")),
     ("uncomment an empty identity slot", lambda s: s.replace("<!-- Identity slots", "<!-- x -->\n<li><a rel=\"me\" href=\"https://orcid.org/XXXX-XXXX-XXXX-XXXX\">orcid</a></li>\n<!-- Identity slots")),
 ]
 
