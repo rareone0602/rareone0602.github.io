@@ -26,8 +26,10 @@ The CV repository (~/Research/cv, or $CV_DIR) is only read. The checks are:
      descriptions, the links and badge beside a record, and the footer) in the hand. A .tail,
      which site.css returns to the hand, is allowed only as the last child of a venue or project
      line, never carries .print, and holds only its links, dots and, beside a paper only, the CV's
-     badge. site.css sets a face in that one rule and nowhere else. Each face is preloaded exactly
-     once, the way @font-face fetches it (crossorigin, anonymous).
+     badge. A project holds only its name, its description and that tail, and every project link
+     sits in the tail. site.css sets a face in that one rule and nowhere else, and never redefines
+     the kit's --face or --print; the page has no inline style, <style> or <font> to override them.
+     Each face is preloaded exactly once, the way @font-face fetches it (crossorigin, anonymous).
   The containers these checks read (the header, the contents line, each section's list, the
   footer) must all be there: a missing one fails by name, and the page is not checked further.
 
@@ -388,7 +390,16 @@ def check_page(page: str, cv: CV, sitemap: str) -> list[str]:
         tail = tail_of(ps[1])
         got_desc = norm("".join(c if isinstance(c, str) else c.text() for c in ps[1].children if c is not tail))
         expect(ps[0].clean() == title and got_desc == desc, f"projects {n}: text differs from PROJECTS")
-        got_links = [(a.attrs.get("href"), a.clean()) for a in li.find_all("a")]
+        # Nothing else: no mark in the name or the description, and nothing beside the two lines (compared by
+        # identity, since Node's dataclass equality would walk the whole tree through each parent).
+        extra = [c for c in li.children if not isinstance(c, str) and c is not ps[0] and c is not ps[1]
+                 or isinstance(c, str) and norm(c)]
+        extra += [c for c in ps[0].children if not isinstance(c, str)]
+        extra += [c for c in ps[1].children if not isinstance(c, str) and c is not tail]
+        for c in extra:
+            what = norm(c) if isinstance(c, str) else f"<{c.tag}> {c.clean()}"
+            f.append(f"projects {n}: holds more than a name, a description and its tail: {what[:40]!r}")
+        got_links = [(a.attrs.get("href"), a.clean()) for a in (tail.find_all("a") if tail else [])]
         expect(got_links == links, f"projects {n}: links {got_links} != {links}")
 
     # 7. Print and pencil, text by text: the record in print, every other text on the page in the hand.
@@ -412,6 +423,13 @@ def check_page(page: str, cv: CV, sitemap: str) -> list[str]:
             continue
         if is_record(parent) != in_print(parent):
             f.append(f"{'record in the hand' if is_record(parent) else 'the hand set in print'}: {norm(t)[:40]!r}")
+    # Faces, and the kit's --face and --print they read, come from phy.css and site.css only, so nothing on the
+    # page restyles inline: an inline style could set font-family or redefine either property on any element.
+    for n in root.walk():
+        if "style" in n.attrs:
+            f.append(f"an inline style on <{n.tag}>: {n.attrs['style'][:40]!r}")
+        if n.tag in ("style", "font"):
+            f.append(f"a <{n.tag}> element: faces come from phy.css and site.css only")
     # Every .tail is the last child of a venue or project line, and neither it nor a mark inside it carries .print.
     for n in body.walk():
         if "tail" in n.classes() and id(n) not in tail_ids:
@@ -582,8 +600,14 @@ TAIL_RULE = ((), ".print .tail", "font-family: var(--face)")
 
 def check_site_css(css: str) -> list[str]:
     """site.css sets a face in one place: the top-level `.print .tail { font-family: var(--face); }` that
-    in_print() assumes. Any other font, font-family or all declaration could override it, so none is allowed."""
+    in_print() assumes. Any other font, font-family or all declaration could override it, so none is allowed.
+    Nor may site.css redefine the kit's --face or --print, anywhere: inside that rule, a new --face would turn
+    the tail's hand into another face, and elsewhere either would change the hand or the print it reads."""
     f = []
+    for ctx, sel, decls in css_rules(css):
+        for d in decls:
+            if re.match(r"--(face|print)\s*:", d):
+                f.append(f"site.css redefines the kit's {d.split(':')[0]}: {' '.join(ctx + (sel,))} {{ {d} }}")
     faces = [(ctx, sel, d) for ctx, sel, decls in css_rules(css) for d in decls
              if re.match(r"(font|font-family|all)\s*:", d, re.I)]
     if TAIL_RULE not in faces:
@@ -724,6 +748,21 @@ MUTATIONS = [
      lambda s: s.replace('<li><a href="#education">education</a></li>', "@@").replace('<li><a href="#experience">experience</a></li>', '<li><a href="#education">education</a></li>').replace("@@", '<li><a href="#experience">experience</a></li>')),
     ("add an unpaired fact label", "the facts are not dt/dd pairs", lambda s: s.replace("</dd>\n  </dl>", "</dd>\n    <dt>reviewing</dt>\n  </dl>")),
     ("add an unpaired trailing fact", "the facts are not dt/dd pairs", lambda s: s.replace("</dd>\n  </dl>", '</dd>\n    <dd class="print">ICPC</dd>\n  </dl>')),
+    # Faces come from the stylesheets only: no inline style, <style> or <font> on the page.
+    ("set a tail's face inline", "an inline style on <span>: 'font-family: var(--print)'", lambda s: s.replace('(BMVC), 2023<span class="tail">', '(BMVC), 2023<span class="tail" style="font-family: var(--print)">')),
+    ("redefine the hand inline on a venue line", "an inline style on <p>: '--face: var(--print)'", lambda s: s.replace('<p class="small">British Machine', '<p class="small" style="--face: var(--print)">British Machine')),
+    ("redefine the print inline on the papers", "an inline style on <ol>: '--print: var(--face)'", lambda s: s.replace('<ol class="pubs print" role="list">', '<ol class="pubs print" role="list" style="--print: var(--face)">')),
+    ("override the tail in a <style> element", "a <style> element", lambda s: s.replace("</head>", "<style>.print .tail { font-family: var(--print); }</style>\n</head>")),
+    ("set a fact with <font>", "a <font> element", lambda s: s.replace("PyTorch</dd>", '<font face="serif">PyTorch</font></dd>')),
+    # A project holds its name, its description and the tail, and every link sits in the tail.
+    ("invent a badge after a project's description", "projects 2: holds more than a name, a description and its tail: '<strong> oral'",
+     lambda s: s.replace('>code</a></span></p>\n    </li>', '>code</a></span></p>\n      <strong>oral</strong>\n    </li>')),
+    ("embolden a project's name", "projects 1: holds more than a name, a description and its tail: '<strong> Sampling Demons'",
+     lambda s: s.replace('<p class="title print">Sampling Demons</p>', '<p class="title print"><strong>Sampling Demons</strong></p>')),
+    ("move a project's link out of its tail", "projects 2: links [] !=",
+     lambda s: s.replace(TAIL_2 + '<a href="https://github.com/rareone0602/BMVC-shadow" data-print-url>code</a></span></p>', 'Core module of the BMVC 2023 paper</p>\n      <a href="https://github.com/rareone0602/BMVC-shadow" data-print-url>code</a>')),
+    ("link a project's name", "projects 1: holds more than a name, a description and its tail: '<a> Sampling Demons'",
+     lambda s: s.replace('<p class="title print">Sampling Demons</p>', '<p class="title print"><a href="https://github.com/rareone0602/demon">Sampling Demons</a></p>')),
 ]
 
 # site.css sets a face in its one .print .tail rule, read with its comments stripped, and nowhere else.
@@ -736,6 +775,9 @@ CSS_MUTATIONS = [
     ("override the tail's face later", "site.css sets a face outside its one .print .tail rule: .print .tail { font-family: inherit }", lambda s: s + "\n.print .tail { font-family: inherit; }\n"),
     ("set a record's links in the print", "site.css sets a face outside its one .print .tail rule: .small a { font-family: var(--print) }", lambda s: s + "\n.small a { font-family: var(--print); }\n"),
     ("reset a tail with all", "site.css sets a face outside its one .print .tail rule: .tail { all: unset }", lambda s: s + "\n.tail { all: unset; }\n"),
+    ("redefine --face inside the tail rule", "site.css redefines the kit's --face: .print .tail { --face: var(--print) }",
+     lambda s: s.replace(TAIL_LINE, ".print .tail { --face: var(--print); font-family: var(--face); }")),
+    ("redefine --print on the papers", "site.css redefines the kit's --print: .pubs { --print: var(--face) }", lambda s: s + "\n.pubs { --print: var(--face); }\n"),
 ]
 
 
