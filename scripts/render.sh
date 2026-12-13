@@ -6,8 +6,9 @@
 #
 # The pages link the house kit from the site's root (/phy_friends/lib/style/site/), as the kit's
 # README asks of a page on rareone0602.github.io. _preview/root mirrors that layout: this
-# checkout's files are linked in, and the kit's five files are downloaded from the published site
-# (or, offline, copied from a phy_friends checkout named by $PHY_FRIENDS, which is only read).
+# checkout's files are linked in, and the kit's six files are downloaded from the published site,
+# or copied from a phy_friends checkout named by $PHY_FRIENDS (which is only read). Setting it
+# previews a kit that is not published yet, and works offline.
 #
 # Chrome draws from file:// copies in _preview/file, whose only change is that root-relative
 # addresses are made relative, because headless Chrome in some sandboxes cannot open network
@@ -26,14 +27,15 @@ mkdir -p "$ROOTDIR/phy_friends/lib/style/site/fonts"
 for f in $(git ls-files | cut -d/ -f1 | sort -u); do ln -s "$PWD/$f" "$ROOTDIR/$f"; done
 KIT_URL=https://rareone0602.github.io/phy_friends/lib/style/site
 KIT_DIR="$ROOTDIR/phy_friends/lib/style/site"
-KIT_FILES=(phy.css notebook.css pencil.css graphite.js fonts/ShantellSans-Latin.woff2)
+KIT_FILES=(phy.css notebook.css pencil.css graphite.js fonts/ShantellSans-Latin.woff2 fonts/PhyPrint-Latin.woff2)
 for f in "${KIT_FILES[@]}"; do
-  if ! curl -fsS --max-time 20 -o "$KIT_DIR/$f" "$KIT_URL/$f"; then
-    [[ -n "${PHY_FRIENDS:-}" ]] || { echo "kit: $f not reachable; set PHY_FRIENDS to a phy_friends checkout" >&2; exit 1; }
-    echo "kit: $f not reachable; using $PHY_FRIENDS/lib/style/site/$f" >&2
+  if [[ -n "${PHY_FRIENDS:-}" ]]; then
     cp "$PHY_FRIENDS/lib/style/site/$f" "$KIT_DIR/$f"
+  elif ! curl -fsS --max-time 20 -o "$KIT_DIR/$f" "$KIT_URL/$f"; then
+    echo "kit: $f not reachable; set PHY_FRIENDS to a phy_friends checkout" >&2; exit 1
   fi
 done
+echo "kit: from ${PHY_FRIENDS:-$KIT_URL}"
 
 # 2. Serve it and check that every local address the pages use answers 200.
 PORT="$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')"

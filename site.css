@@ -1,6 +1,13 @@
-/* Page-specific styles for rareone0602.github.io. The paper, the face, the tokens and every mark
+/* Page-specific styles for rareone0602.github.io. The paper, the faces, the tokens and every mark
    come from the published house kit (phy.css); this file only lays out the CV's entries on the
-   kit's rules. Every block is a whole number of rules (--L) tall. */
+   kit's rules. Every block is a whole number of rules (--L) tall.
+
+   Print and pencil (STYLE.md section 3): the CV's record (each paper's title, authors and venue,
+   the projects' names, and the entries and facts) carries the kit's .print class, and sits on the
+   rules in New Computer Modern Book at the size of the words around it. What phy says about the
+   record stays in the hand: the name, the intro, the contacts, the contents line, the headings,
+   the research interests, the projects' descriptions, the links and badge beside a record, and
+   the footer. */
 
 /* The intro keeps to the writing column rather than the header's full width. */
 .intro { max-width: 42em; }
@@ -20,7 +27,10 @@ body > footer ul { max-width: 756px; }
 
 /* Small print inside the writing: authors, venues, dates, places and advisers. */
 .small, .when, .where, .note-line, .facts dt { font-size: 15px; color: var(--ink-2); }
-.small strong { color: var(--ink); }
+.small strong { color: var(--ink); }  /* The own name: the print has no bold, so it is marked by the darker ink. */
+
+/* The links and the badge beside a printed record are phy's pointers to it, so they are written. */
+.print .tail { font-family: var(--face); }
 
 /* Publications: title, authors and venue each take one rule (more if they wrap). Projects
    follow the same pattern with a title and one line. */
@@ -46,7 +56,8 @@ body > footer ul { max-width: 756px; }
 
 .print-only { display: none; }
 
-/* A hyphenated name never breaks at its hyphen. */
+/* A hyphenated name never breaks at its hyphen, and "Round 2" or "Lean 4" never at its space (the
+   print's no-break space is wider than its space, so the record holds them together this way). */
 .nw { white-space: nowrap; }
 
 @media (max-width: 720px) {

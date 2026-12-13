@@ -7,11 +7,13 @@ Po-Hung Yeh's academic homepage and web CV: one static page, served by GitHub Pa
 
 ## What is here
 
-- `index.html` is the page; `site.css` lays out the CV's entries. The paper, the face (Shantell
-  Sans) and the marks come from the published house kit, linked rather than copied, at
-  `https://rareone0602.github.io/phy_friends/lib/style/site/`.
-- `cv.pdf` is an unchanged copy of the CV built from the CV repository; `scripts/sync-cv.sh`
-  refreshes it.
+- `index.html` is the page; `site.css` lays out the CV's entries. The paper, the faces and the
+  marks come from the published house kit, linked rather than copied, at
+  `https://rareone0602.github.io/phy_friends/lib/style/site/`. The CV's record (papers, entries,
+  facts) is set in the kit's print, New Computer Modern Book; everything else is in the hand,
+  Shantell Sans.
+- `cv.pdf` is an unchanged copy of the CV built from the CV repository (LuaLaTeX, New Computer
+  Modern Book); `scripts/sync-cv.sh` refreshes it.
 - `_templates/` holds a technical note, a talk as HTML slides and a paper project page, at
   `--informal: 0`, ready to copy; `github-profile/README.md` is a draft profile README.
 - `CONTENT_TODO.md` lists what is not on the site yet and where each piece goes.
@@ -35,5 +37,6 @@ scripts/render.sh   # serves the site on a free local port and draws it with hea
 ```
 
 Screenshots at 1280 and 390 pixels, a dark-mode screenshot and a print PDF go to `_preview/`,
-which git ignores; `og.png` and `apple-touch-icon.png` are redrawn in place. Offline, set
-`PHY_FRIENDS` to a phy_friends checkout to take the kit from there.
+which git ignores; `og.png` and `apple-touch-icon.png` are redrawn in place. Set `PHY_FRIENDS`
+to a phy_friends checkout to take the kit from there, to preview a kit that is not published yet
+or to work offline.

@@ -4,8 +4,8 @@
 The CV repository (~/Research/cv, or $CV_DIR) is only read. The checks are:
   1. Header: the name, the line under it and the contact links match main.tex.
   2. Every publication, education entry, experience entry and service row matches its main.tex
-     record field by field and in order: titles and names keep their case, dates differ only in
-     the case of the month, and links pair with the right paper.
+     record field by field and in order: titles, names and dates keep their case, and links
+     pair with the right paper.
   3. No invented text: every text fragment on the page is either main.tex text or a short
      list of page chrome.
   4. Metadata: the description, Open Graph text and JSON-LD are derived from main.tex.
@@ -16,6 +16,11 @@ The CV repository (~/Research/cv, or $CV_DIR) is only read. The checks are:
   6. A denylist of words that must not appear in any published file, read from a file kept
      outside this repository ($HOMEPAGE_DENYLIST, default ~/.config/homepage-site/denylist.txt,
      one word per line). The check fails when that file is missing.
+  7. Print and pencil (STYLE.md section 3): the record (each paper's title, authors and venue,
+     the projects' names, the entries and the facts) sits inside the kit's .print class, and
+     phy's own words (the name, the intro, the contacts, the contents line, the headings, the
+     research interests, the projects' descriptions, the links and badge beside a record, and
+     the footer) do not. Both faces are preloaded.
 
 `check.py --self-test` mutates the page in known ways and confirms that each mutation fails.
 Exit status is 0 when every check passes and 1 otherwise.
@@ -40,11 +45,13 @@ DENYLIST = Path(os.environ.get("HOMEPAGE_DENYLIST",
                                Path.home() / ".config" / "homepage-site" / "denylist.txt"))
 PDF_NAME = "cv.pdf"
 KIT = "/phy_friends/lib/style/site/"
-KIT_FILES = {"phy.css", "graphite.js", "fonts/ShantellSans-Latin.woff2"}
+FONTS = ["fonts/ShantellSans-Latin.woff2", "fonts/PhyPrint-Latin.woff2"]  # The hand, then the print.
+KIT_FILES = {"phy.css", "graphite.js", *FONTS}
 ALLOWED_EXTERNAL = {
     "https://rareone0602.github.io/",
     "https://rareone0602.github.io/og.png",
     "https://openfontlicense.org/",
+    "https://www.gust.org.pl/fonts/licenses/GUST-FONT-LICENSE.txt",
 }
 SITE = "https://rareone0602.github.io/"
 TRACKED = set(subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, check=True)
@@ -57,14 +64,13 @@ PROJECTS = [
       ("https://rareone0602.github.io/Demon_page/", "project page")]),
     ("Differentiable shadow estimation", "Core module of the BMVC 2023 paper",
      [("https://github.com/rareone0602/BMVC-shadow", "code")]),
-    ("House style", "The style guide this page is set in: Shantell Sans on lined paper, in graphite",
-     [("https://raw.githubusercontent.com/rareone0602/phy_friends/main/STYLE.md", "STYLE.md")]),
 ]
 ALLOWED_EXTERNAL |= {url for _, _, links in PROJECTS for url, _ in links}
 # Page text that is not CV content: labels, the footer and the CV link.
 CHROME = {
     "cv (pdf)", "updated", "set in Shantell Sans, by Shantell Martin and Arrow Type, under the",
     "SIL Open Font License", "rareone0602.github.io", "oral", PROJECTS_HEADING,
+    "the record in New Computer Modern Book, by Antonis Tsolomitis, as PhyPrint under the", "GUST Font License",
 } | {t for title, desc, links in PROJECTS for t in [title, desc] + [label for _, label in links]}
 MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split()
 VOID = {"meta", "link", "br", "img", "input", "hr", "source", "area", "base", "col", "wbr"}
@@ -231,16 +237,17 @@ def load_cv() -> CV:
               detex(body), set(re.findall(r"\\href\{([^}]*)\}", body)))
 
 
-def lower_months(s: str) -> str:
-    return re.sub(r"\b(" + "|".join(m.capitalize() for m in MONTHS) + r")\b", lambda m: m.group(0).lower(), s)
-
-
 def chrome_text(s: str) -> str:
     """A CV string as page chrome writes it: lower case (STYLE.md section 2)."""
     return s.lower()
 
 
 # ---------------------------------------------------------------- the checks
+
+def head_links(root: Node) -> list:
+    head = root.find("head")
+    return head.find_all("link") if head else []
+
 
 def check_page(page: str, cv: CV, sitemap: str) -> list[str]:
     f: list[str] = []
@@ -301,6 +308,39 @@ def check_page(page: str, cv: CV, sitemap: str) -> list[str]:
         got_links = [(a.attrs.get("href"), a.clean()) for a in li.find_all("a")]
         expect(got_links == links, f"projects {n}: links {got_links} != {links}")
 
+    # 7. Print and pencil: the record in print, phy's own words in the hand.
+    def in_print(n):
+        while n is not None:
+            if "tail" in n.classes():
+                return False
+            if "print" in n.classes():
+                return True
+            n = n.parent
+        return False
+    record, hand = [], [header, body.find("nav"), body.find("footer")] + body.find_all("h2")
+    hand += interests.kids("p") if interests else []
+    for li in items:
+        ps = li.kids("p")
+        record += ps[:3]
+        hand += ps[2].find_all("span", "tail")[:1]
+    for li in lis:
+        ps = li.kids("p")
+        record.append(ps[0])
+        hand.append(ps[1])
+    for ul in body.find_all("ul", "entries"):
+        record += ul.find_all("p")
+    facts = body.find("dl", "facts")
+    record += facts.kids("dd") if facts else []
+    hand += facts.kids("dt") if facts else []
+    for n in record:
+        expect(in_print(n), f"record not in print: {n.clean()[:40]!r}")
+    for n in filter(None, hand):
+        expect(not in_print(n) and not n.find_all(cls="print"), f"phy's own words set in print: {n.clean()[:40]!r}")
+    preloads = {l.attrs.get("href"): l.attrs for l in head_links(root) if l.attrs.get("rel") == "preload"}
+    for font in FONTS:
+        a = preloads.get(KIT + font, {})
+        expect(a.get("as") == "font" and a.get("type") == "font/woff2" and "crossorigin" in a, f"{font} is not preloaded")
+
     # Education and experience.
     def entries(section_id, records, fields):
         s = sec.get(section_id)
@@ -311,8 +351,6 @@ def check_page(page: str, cv: CV, sitemap: str) -> list[str]:
                 node = li.find("p", "note-line" if k == "note" else k)
                 got = node.clean() if node else None
                 want = rec[k]
-                if k == "when" and want:
-                    want = lower_months(want)
                 expect(got == want, f"{section_id} {n}: {k} {got!r} != {want!r}")
     entries("education", cv.education, ["what", "when", "sub", "where", "note"])
     entries("experience", cv.jobs, ["what", "sub", "when"])
@@ -385,7 +423,9 @@ def check_page(page: str, cv: CV, sitemap: str) -> list[str]:
     for t in root.find_all("time"):
         dt, text = t.attrs.get("datetime", ""), t.clean()
         m = re.fullmatch(r"(\d{4})-(\d{2})(?:-(\d{2}))?", dt)
-        want = (f"{int(m.group(3))} " if m and m.group(3) else "") + (f"{MONTHS[int(m.group(2)) - 1]} {m.group(1)}" if m else "")
+        month = MONTHS[int(m.group(2)) - 1] if m else ""
+        month = month.capitalize() if in_print(t) else month  # The record keeps main.tex's case; the hand writes lower case.
+        want = (f"{int(m.group(3))} " if m and m.group(3) else "") + (f"{month} {m.group(1)}" if m else "")
         expect(text == want, f"<time datetime={dt!r}> reads {text!r}")
     updated = body.find("footer").find("time")
     lastmod = re.search(r"<lastmod>([^<]+)</lastmod>", sitemap)
@@ -448,7 +488,9 @@ MUTATIONS = [
     ("change title capitalisation", lambda s: s.replace("Most of a Formal Proof is Forced</p>", "Most of a formal proof is forced</p>")),
     ("invent a sentence", lambda s: s.replace("</ol>", "<p>Winner of a best paper award.</p></ol>", 1)),
     ("paraphrase the intro", lambda s: s.replace('<p class="intro">', '<p class="intro">I work on formal mathematics. ')),
-    ("change a date", lambda s: s.replace("jul 2023</time>", "jun 2023</time>")),
+    ("change a date", lambda s: s.replace("Jul 2023</time>", "Jun 2023</time>")),
+    ("lower-case a record date", lambda s: s.replace(">Aug 2025</time>", ">aug 2025</time>")),
+    ("drop the first project's page link", lambda s: s.replace(' · <a href="https://rareone0602.github.io/Demon_page/" data-print-url>project page</a>', "")),
     ("stale footer date", lambda s: re.sub(r'(<li>updated <time datetime=")(\d{4})(-\d{2}-\d{2}">\d+ [a-z]{3} )\2(</time>)',
                                            lambda m: f"{m.group(1)}{int(m.group(2)) - 1}{m.group(3)}{int(m.group(2)) - 1}{m.group(4)}", s)),
     ("change the canonical", lambda s: s.replace('<link rel="canonical" href="https://rareone0602.github.io/">', '<link rel="canonical" href="https://example.org/">')),
@@ -463,6 +505,11 @@ MUTATIONS = [
     ("mistype the JSON-LD script", lambda s: s.replace('<script type="application/ld+json">', '<script type="text/plain">')),
     ("link an untracked file", lambda s: s.replace('href="cv.pdf" type="application/pdf">cv (pdf)', 'href="CONTENT_TODO.local.md">cv (pdf)')),
     ("drop the Person type", lambda s: s.replace('"@type": "Person"', '"@type": "Thing"')),
+    ("set a heading in print", lambda s: s.replace('<h2 id="publications">', '<h2 id="publications" class="print">')),
+    ("set the papers in the hand", lambda s: s.replace('<ol class="pubs print" role="list">', '<ol class="pubs" role="list">')),
+    ("set a fact in the hand", lambda s: s.replace('<dd class="print">ICLR', '<dd>ICLR')),
+    ("set a project's description in print", lambda s: s.replace('<p class="small">Core module', '<p class="small print">Core module')),
+    ("drop the print's preload", lambda s: re.sub(r'<link rel="preload" href="[^"]*PhyPrint[^"]*"[^>]*>\n', "", s)),
     ("embellish a project", lambda s: s.replace("Core module of the BMVC 2023 paper", "Full code of the BMVC 2023 paper")),
     ("uncomment an empty identity slot", lambda s: s.replace("<!-- Identity slots", "<!-- x -->\n<li><a rel=\"me\" href=\"https://orcid.org/XXXX-XXXX-XXXX-XXXX\">orcid</a></li>\n<!-- Identity slots")),
 ]
