@@ -9,6 +9,12 @@ from html.parser import HTMLParser
 VOID = {"meta", "link", "br", "img", "input", "hr", "source", "area", "base", "col", "wbr"}
 
 
+def tokens(value: str) -> set:
+    """A space-separated attribute's tokens. HTML splits them on ASCII whitespace only, so a no-break space
+    joins its neighbours into one token."""
+    return set(re.split(r"[ \t\n\f\r]+", value)) - {""}
+
+
 @dataclass
 class Node:
     tag: str
@@ -26,7 +32,7 @@ class Node:
         return norm(self.text())
 
     def classes(self) -> set:
-        return set(self.attrs.get("class", "").split())
+        return tokens(self.attrs.get("class", ""))
 
     def walk(self):
         for c in self.children:

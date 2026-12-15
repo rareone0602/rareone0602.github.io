@@ -119,6 +119,10 @@ MUTATIONS = [
      lambda s: s.replace('<meta property="og:description"', '<meta property="og:description" content="Winner of a best paper award.">\n<meta property="og:description"', 1)),
     ("repeat og:title behind a name", "the head repeats meta ['og:title']",
      lambda s: s.replace("<head>\n", '<head>\n<meta name="foo" property="og:title" content="wrong">\n', 1)),
+    ("join the canonical to another rel by a no-break space", "canonical is not the site root, once",
+     lambda s: s.replace('rel="canonical"', 'rel="canonical&nbsp;other"', 1)),
+    ("join two classes by a no-break space", "missing: the papers (section #publications > ol.pubs)",
+     lambda s: s.replace('<ol class="pubs print"', '<ol class="pubs&nbsp;print"', 1)),
     ("add a canonical before the real one", "canonical is not the site root, once",
      lambda s: s.replace('<link rel="canonical"', '<link rel="canonical" href="https://rareone0602.github.io/og.png">\n<link rel="canonical"', 1)),
     # Every address the page opens or loads is checked, whichever attribute holds it.

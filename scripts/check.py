@@ -53,7 +53,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from check_mutations import CSS_MUTATIONS, MUTATIONS
-from page_tree import in_print, lineage, norm, parse, srcset_urls, tail_of, texts, under
+from page_tree import in_print, lineage, norm, parse, srcset_urls, tail_of, texts, tokens, under
 
 ROOT = Path(__file__).resolve().parent.parent
 CV_DIR = Path(os.environ.get("CV_DIR", Path.home() / "Research" / "cv"))
@@ -411,7 +411,7 @@ def check_page(page: str, cv: CV, sitemap: str) -> list[str]:
     if not isinstance(ld, dict):
         f.append(f"JSON-LD is not an object: {type(ld).__name__}")
         ld = {}
-    canonical = [l.attrs.get("href") for l in head.find_all("link") if "canonical" in l.attrs.get("rel", "").lower().split()]
+    canonical = [l.attrs.get("href") for l in head.find_all("link") if "canonical" in tokens(l.attrs.get("rel", "").lower())]
     expect(canonical == [SITE], f"canonical is not the site root, once: {canonical}")
     expect(props.get("og:url") == SITE, "og:url is not the site root")
     expect(props.get("og:image") == SITE + "og.png", "og:image is not the site's og.png")
@@ -430,7 +430,7 @@ def check_page(page: str, cv: CV, sitemap: str) -> list[str]:
     # @font-face fetches a font, with anonymous CORS, or the browser downloads each twice.
     # Each sheet carries only rel and href: a media, disabled or title attribute would keep it from some
     # medium or reader (both sheets hold print rules, so even media="screen" breaks the printed CV).
-    rels = lambda l: l.attrs.get("rel", "").lower().split()  # noqa: E731
+    rels = lambda l: tokens(l.attrs.get("rel", "").lower())  # noqa: E731
     sheet_links = [l for l in root.find_all("link") if "stylesheet" in rels(l)]
     sheets = [l.attrs.get("href") for l in sheet_links]
     expect(sheets == [KIT + "phy.css", "site.css"] and all(under(l, {"head"}, root) for l in sheet_links),
