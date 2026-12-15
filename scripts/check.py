@@ -461,17 +461,18 @@ def check_page(page: str, cv: CV, sitemap: str) -> list[str]:
         target = next((h for h in body.find_all("h2") if "#" + h.attrs.get("id", "") == a.attrs.get("href")), None)
         expect(target is not None and target.clean() == a.clean(), f"contents link {a.clean()!r} does not lead to its heading")
     # Every address the page can open or load is checked: its href and its src, both where an element has
-    # both, and each candidate in a srcset, whose URLs may hold commas. A srcset with no candidate counts as
-    # an empty address. An address that starts with // is another host's, however like a local path it
-    # reads, and a meta refresh would send the reader to an address the page never links. A <base> would
-    # send every relative address elsewhere than the tracked file it names.
+    # both, and each candidate in a srcset or a preload's imagesrcset, whose URLs may hold commas. A srcset
+    # with no candidate counts as an empty address. An address that starts with // is another host's,
+    # however like a local path it reads, and a meta refresh would send the reader to an address the page
+    # never links. A <base> would send every relative address elsewhere than the tracked file it names.
     expect(not any(m.attrs.get("http-equiv", "").lower() == "refresh" for m in root.find_all("meta")),
            "a meta refresh sends the reader to an address the page does not link")
     expect(not root.find_all("base"), "a <base> moves every relative address off the file it names")
     for n in root.walk():
         urls = [n.attrs[a] for a in ("href", "src") if a in n.attrs]
-        if "srcset" in n.attrs:
-            urls += srcset_urls(n.attrs["srcset"]) or [""]
+        for a in ("srcset", "imagesrcset"):
+            if a in n.attrs:
+                urls += srcset_urls(n.attrs[a]) or [""]
         for url in urls:
             if not url:
                 f.append(f"an empty address on <{n.tag}>")

@@ -140,6 +140,8 @@ MUTATIONS = [
      lambda s: s.replace("</footer>", '<img src="https://example.org/" src="og.png" alt="">\n</footer>')),
     ("hide a URL behind a comma in a srcset", "external link not in main.tex or allow list: https://openfontlicense.org/,og.png",
      lambda s: s.replace("</footer>", '<img srcset="https://openfontlicense.org/,og.png 2x" alt="">\n</footer>')),
+    ("preload an image by imagesrcset", "external link not in main.tex or allow list: https://example.org/x.png",
+     lambda s: s.replace("</head>", '<link rel="preload" as="image" href="og.png" imagesrcset="https://example.org/x.png 1x">\n</head>')),
     ("give an image an empty srcset", "an empty address on <img>", lambda s: s.replace("</footer>", '<img srcset="">\n</footer>')),
     ("give a link an empty address", "an empty address on <a>",
      lambda s: s.replace('<li><a href="cv.pdf" type="application/pdf">cv (pdf)</a></li>', '<li><a href="" type="application/pdf">cv (pdf)</a></li>')),
