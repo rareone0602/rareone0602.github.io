@@ -18,9 +18,12 @@
 <meta name="author" content="Po-Hung Yeh">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/phy_friends/lib/style/site/fonts/ShantellSans-Latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/phy_friends/lib/style/site/fonts/PhyPrint-Latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/phy_friends/lib/style/site/phy.css">
 <style>
-  /* Slides are measured as much as read: the print sits at 0 on the dial; titles stay at 50. */
+  /* Slides are measured as much as read: the hand sits at 0 on the dial; titles stay at 50. A formal
+     statement, a theorem and a citation are in print (STYLE.md section 3); what is said over them
+     stays in the hand. */
   :root { --informal: 0; --slide-w: 1280px; --slide-h: 720px; }
 
   /* The table the sheets lie on: plain, a shade darker than the paper, with no rules of its own. */
@@ -61,6 +64,10 @@
   /* The bottom line: the source and what is missing, in small print, on the last rule. */
   .slide .foot { position: absolute; top: calc(var(--L) * 13); left: calc(var(--margin-x) + 42px); right: 96px;
     display: flex; justify-content: space-between; gap: 2em; font-size: 22.5px; color: var(--ink-2); margin-top: var(--sit); }
+  /* The faces' credits, in small print on the rules just above the bottom line; a credit that wraps
+     grows upwards. */
+  .slide .credits { position: absolute; top: auto; bottom: calc(var(--L) * 2 - var(--sit)); left: calc(var(--margin-x) + 42px);
+    right: 96px; list-style: none; padding: 0; font-size: 22.5px; color: var(--ink-2); text-wrap: balance; }
 
   @media print {
     @page { size: 1280px 720px; margin: 0; }
@@ -95,25 +102,37 @@
     <li>[Evidence]</li>
     <li>[What it does not show]</li>
   </ul>
-  <p class="foot"><span>[source]</span><span>2</span></p>
+  <p class="foot"><span class="print">[source]</span><span>2</span></p>
 </section>
 
 <section class="slide" aria-label="Slide 3">
+  <h2>[What the theorem says, as a claim]</h2>
+  <!-- The statement is the paper's, verbatim. Maths goes in KaTeX, whose maths is Computer Modern;
+       the kit serves no maths face. -->
+  <p class="print">[Theorem 1. The formal statement, as in the paper.]</p>
+  <p class="foot"><span class="print">[Authors. Title. Venue, year.]</span><span>3</span></p>
+</section>
+
+<section class="slide" aria-label="Slide 4">
   <h2>[What the chart shows, as a claim]</h2>
   <div class="figure">
     <!-- Draw the chart with lib/style/figures (phy.mplstyle + phy-slides.mplstyle): only the
          series that carries the point takes its data colour; baselines are graphite. -->
     <img src="[chart.svg]" alt="[What the chart shows, for a screen reader.]">
   </div>
-  <p class="foot"><span>[source; what is missing, e.g. "three seeds; no error bars"]</span><span>3</span></p>
+  <p class="foot"><span><span class="print">[source]</span>; [what is missing, e.g. "three seeds; no error bars"]</span><span>4</span></p>
 </section>
 
-<section class="slide" aria-label="Slide 4: summary">
+<section class="slide" aria-label="Slide 5: summary">
   <h2>[The talk's point, once more]</h2>
   <ul>
-    <li>[Paper or code, and where to find it]</li>
+    <li><span class="print">[Authors. Title. Venue, year.]</span> <a href="[url]">[paper or code]</a></li>
   </ul>
-  <p class="foot"><span>rareone0602.github.io · rareone0602@gmail.com</span><span>4</span></p>
+  <ul class="credits" role="list">
+    <li>set in Shantell Sans, by Shantell Martin and Arrow Type, under the <a href="https://openfontlicense.org/">SIL Open Font License</a></li>
+    <li>the record in New Computer Modern Book, by Antonis Tsolomitis, as PhyPrint under the <a href="https://www.gust.org.pl/fonts/licenses/GUST-FONT-LICENSE.txt">GUST Font License</a></li>
+  </ul>
+  <p class="foot"><span>rareone0602.github.io · rareone0602@gmail.com</span><span>5</span></p>
 </section>
 
 </main>
