@@ -321,6 +321,11 @@ def chrome_text(s: str) -> str:
 
 # ---------------------------------------------------------------- the checks
 
+def refuse_constant(name: str):
+    """Python's JSON reader takes NaN, Infinity and -Infinity, which JSON does not have."""
+    raise ValueError(f"{name} is not a JSON number")
+
+
 def check_page(page: str, cv: CV, sitemap: str) -> list[str]:
     f: list[str] = []
     root = parse(page)
@@ -524,8 +529,8 @@ def check_page(page: str, cv: CV, sitemap: str) -> list[str]:
     ld = {}
     if ld_scripts:
         try:
-            ld = json.loads(ld_scripts[0].text())
-        except json.JSONDecodeError as e:
+            ld = json.loads(ld_scripts[0].text(), parse_constant=refuse_constant)
+        except ValueError as e:
             f.append(f"JSON-LD is not valid JSON: {e}")
     if not isinstance(ld, dict):
         f.append(f"JSON-LD is not an object: {type(ld).__name__}")

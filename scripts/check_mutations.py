@@ -136,6 +136,8 @@ MUTATIONS = [
     # A head that does not parse, or has the wrong shape, fails by name rather than raising.
     ("drop the title", "title is not built from main.tex", lambda s: re.sub(r"<title>.*?</title>\n", "", s)),
     ("break the JSON-LD's syntax", "JSON-LD is not valid JSON", lambda s: s.replace('"@type": "Person",', '"@type": "Person",,')),
+    ("give the JSON-LD a NaN", "JSON-LD is not valid JSON: NaN is not a JSON number",
+     lambda s: s.replace('"@type": "Person",', '"@type": "Person",\n  "extra": NaN,', 1)),
     ("wrap the JSON-LD in a list", "JSON-LD is not an object: list",
      lambda s: s.replace('<script type="application/ld+json">\n{', '<script type="application/ld+json">\n[{').replace("  ]\n}\n</script>", "  ]\n}]\n</script>")),
     ("give the affiliation as a string", "JSON-LD affiliation differs",
