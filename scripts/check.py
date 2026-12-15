@@ -36,11 +36,12 @@ The CV repository (~/Research/cv, or $CV_DIR) is only read. The checks are:
 `check.py --self-test` mutates the page and site.css in known ways (check_mutations.py lists them) and
 confirms that each mutation fails, and fails for its stated reason. A mutation that changes nothing, or
 a check that raises, is a miss.
-Exit status is 0 when every check passes and 1 otherwise.
+Exit status is 0 when every check passes, 1 otherwise, and 2 for an argument it does not know.
 """
 
 from __future__ import annotations
 
+import argparse
 import datetime
 import json
 import os
@@ -697,11 +698,15 @@ def self_test(cv: CV, page: str, sitemap: str) -> int:
     return 1 if bad else 0
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Check the homepage against the CV's main.tex, record by record.")
+    parser.add_argument("--self-test", action="store_true",
+                        help="plant known mistakes in the page and site.css, and confirm that each is caught")
+    args = parser.parse_args(argv)
     cv = load_cv()
     page = (ROOT / "index.html").read_text()
     sitemap = (ROOT / "sitemap.xml").read_text()
-    if "--self-test" in sys.argv:
+    if args.self_test:
         return self_test(cv, page, sitemap)
     failures = check_page(page, cv, sitemap) + check_files()
     for f in failures:
