@@ -42,8 +42,6 @@ Exit status is 0 when every check passes and 1 otherwise.
 from __future__ import annotations
 
 import datetime
-import hashlib
-import html
 import json
 import os
 import re
@@ -273,7 +271,7 @@ def load_cv() -> CV:
     name = detex(re.search(r"\\LARGE\\scshape ([^}]*)\}", header).group(1))
     tagline = detex(re.search(r"\\medskip\s*(.*?)\\par\\smallskip", header, re.S).group(1))
     contacts = re.findall(r"\\href\{([^}]*)\}\{([^}]*)\}", header)
-    sections = [detex(a[0]) for n, a in macro_calls(body, ["section"])]
+    sections = [detex(a[0]) for _, a in macro_calls(body, ["section"])]
     interests = detex(re.search(r"\\section\{Research Interests\}(.*?)\\section", body, re.S).group(1))
     pubs = []
     for _, (title, authors, venue, links) in macro_calls(body, ["pub"]):
@@ -620,7 +618,7 @@ def check_site_css(css: str) -> list[str]:
     return f
 
 
-def check_files(cv: CV) -> list[str]:
+def check_files() -> list[str]:
     f: list[str] = []
     sitemap = (ROOT / "sitemap.xml").read_text()
     for t in sorted((ROOT / "_templates").glob("*.html")):
@@ -633,7 +631,7 @@ def check_files(cv: CV) -> list[str]:
     page = (ROOT / "index.html").read_text()
     f += check_site_css((ROOT / "site.css").read_text())
     pdf, src = ROOT / PDF_NAME, CV_DIR / "main.pdf"
-    if hashlib.sha256(pdf.read_bytes()).digest() != hashlib.sha256(src.read_bytes()).digest():
+    if pdf.read_bytes() != src.read_bytes():
         f.append(f"{PDF_NAME} differs from the CV repository's main.pdf (run scripts/sync-cv.sh)")
     if (CV_DIR / "main.tex").stat().st_mtime > src.stat().st_mtime:
         f.append("main.tex is newer than main.pdf in the CV repository: the PDF may be stale")
@@ -646,8 +644,7 @@ def check_files(cv: CV) -> list[str]:
         words = [w.strip().lower() for w in DENYLIST.read_text().splitlines() if w.strip() and not w.startswith("#")]
         if not words:
             f.append(f"denylist {DENYLIST} has no words")
-        tracked = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, check=True).stdout
-        for name in sorted(set(tracked.decode().split("\0")) - {""}):
+        for name in sorted(TRACKED):
             p = ROOT / name
             if not p.is_file():
                 continue
@@ -706,7 +703,7 @@ def main() -> int:
     sitemap = (ROOT / "sitemap.xml").read_text()
     if "--self-test" in sys.argv:
         return self_test(cv, page, sitemap)
-    failures = check_page(page, cv, sitemap) + check_files(cv)
+    failures = check_page(page, cv, sitemap) + check_files()
     for f in failures:
         print("FAIL", f)
     n = len(cv.pubs) + len(cv.education) + len(cv.jobs) + len(cv.facts)
