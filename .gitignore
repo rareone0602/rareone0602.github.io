@@ -4,3 +4,4 @@
 node_modules/
 _preview/
 *.local.md
+__pycache__/
