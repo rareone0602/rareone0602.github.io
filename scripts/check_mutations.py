@@ -119,6 +119,15 @@ MUTATIONS = [
      lambda s: s.replace('<meta property="og:description"', '<meta property="og:description" content="Winner of a best paper award.">\n<meta property="og:description"', 1)),
     ("add a canonical before the real one", "canonical is not the site root, once",
      lambda s: s.replace('<link rel="canonical"', '<link rel="canonical" href="https://rareone0602.github.io/og.png">\n<link rel="canonical"', 1)),
+    # Every address the page opens or loads is checked, whichever attribute holds it.
+    ("link a protocol-relative address", "external link not in main.tex or allow list: //README.md",
+     lambda s: s.replace('<li><a href="cv.pdf" type="application/pdf">cv (pdf)</a></li>', '<li><a href="//README.md" type="application/pdf">cv (pdf)</a></li>')),
+    ("load an image by srcset", "external link not in main.tex or allow list: https://example.org/x.png",
+     lambda s: s.replace("</footer>", '<img srcset="https://example.org/x.png 2x" alt="">\n</footer>')),
+    ("give a link an empty address", "an empty address on <a>",
+     lambda s: s.replace('<li><a href="cv.pdf" type="application/pdf">cv (pdf)</a></li>', '<li><a href="" type="application/pdf">cv (pdf)</a></li>')),
+    ("redirect with a meta refresh", "a meta refresh sends the reader",
+     lambda s: s.replace("</head>", '<meta http-equiv="refresh" content="0; url=https://example.org/">\n</head>')),
 ]
 
 # site.css sets a face in its one .print .tail rule, read with its comments stripped, and nowhere else.

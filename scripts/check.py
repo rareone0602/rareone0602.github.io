@@ -550,18 +550,25 @@ def check_page(page: str, cv: CV, sitemap: str) -> list[str]:
     for a in nav.find_all("a"):
         target = next((h for h in body.find_all("h2") if "#" + h.attrs.get("id", "") == a.attrs.get("href")), None)
         expect(target is not None and target.clean() == a.clean(), f"contents link {a.clean()!r} does not lead to its heading")
+    # Every address the page can open or load is checked: its href and its src, both where an element has
+    # both, and each candidate in a srcset. An address that starts with // is another host's, however like a
+    # local path it reads, and a meta refresh would send the reader to an address the page never links.
+    expect(not any(m.attrs.get("http-equiv", "").lower() == "refresh" for m in root.find_all("meta")),
+           "a meta refresh sends the reader to an address the page does not link")
     for n in root.walk():
-        url = n.attrs.get("href") or n.attrs.get("src")
-        if not url:
-            continue
-        if url.startswith("#"):
-            expect(url[1:] in ids, f"fragment link to missing id: {url}")
-        elif url.startswith(KIT):
-            expect(url[len(KIT):] in KIT_FILES, f"unexpected kit file: {url}")
-        elif re.match(r"^(https?:|mailto:)", url):
-            expect(url in cv.urls or url in ALLOWED_EXTERNAL, f"external link not in main.tex or allow list: {url}")
-        else:
-            expect(url.lstrip("/") in TRACKED, f"local link target is not a tracked file: {url}")
+        urls = [n.attrs[a] for a in ("href", "src") if a in n.attrs]
+        urls += [c.split()[0] for c in n.attrs.get("srcset", "").split(",") if c.strip()]
+        for url in urls:
+            if not url:
+                f.append(f"an empty address on <{n.tag}>")
+            elif url.startswith("#"):
+                expect(url[1:] in ids, f"fragment link to missing id: {url}")
+            elif url.startswith(KIT):
+                expect(url[len(KIT):] in KIT_FILES, f"unexpected kit file: {url}")
+            elif re.match(r"^(https?:|mailto:|//)", url):
+                expect(url in cv.urls or url in ALLOWED_EXTERNAL, f"external link not in main.tex or allow list: {url}")
+            else:
+                expect(url.lstrip("/") in TRACKED, f"local link target is not a tracked file: {url}")
     for url in cv.urls:
         expect(f'"{url}"' in page, f"main.tex link missing from page: {url}")
     for t in root.find_all("time"):
