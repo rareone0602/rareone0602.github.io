@@ -383,18 +383,20 @@ def check_page(page: str, cv: CV, sitemap: str) -> list[str]:
 
     # 4. Metadata. Each meta name or property, compared without case as browsers compare names, appears once,
     # and so does the canonical link: a reader of the head takes one of a repeated pair, and not always the
-    # one checked. A meta that carries both a name and a property is read under each.
-    meta_pairs = [(m.attrs[a].lower(), m.attrs.get("content", ""))
+    # one checked. A meta that carries both a name and a property is read under each. The description is
+    # read from a name, as search engines read it, and the Open Graph fields from a property, as its readers do.
+    meta_pairs = [(a, m.attrs[a].lower(), m.attrs.get("content", ""))
                   for m in head.find_all("meta") for a in ("name", "property") if m.attrs.get(a)]
-    meta_keys = [k for k, _ in meta_pairs]
+    meta_keys = [k for _, k, _ in meta_pairs]
     repeated = sorted({k for k in meta_keys if meta_keys.count(k) > 1})
     expect(not repeated, f"the head repeats meta {repeated}")
-    metas = dict(meta_pairs)
+    names = {k: v for a, k, v in meta_pairs if a == "name"}
+    props = {k: v for a, k, v in meta_pairs if a == "property"}
     interests_lc = cv.interests[0].lower() + cv.interests[1:]
-    expect(metas.get("description") == f"{cv.name}, {cv.tagline}. Research interests: {interests_lc}",
+    expect(names.get("description") == f"{cv.name}, {cv.tagline}. Research interests: {interests_lc}",
            "meta description is not built from main.tex")
-    expect(metas.get("og:description") == f"{cv.tagline}.", "og:description is not main.tex's line under the name")
-    expect(metas.get("og:title") == cv.name, "og:title is not the name")
+    expect(props.get("og:description") == f"{cv.tagline}.", "og:description is not main.tex's line under the name")
+    expect(props.get("og:title") == cv.name, "og:title is not the name")
     title = head.find("title")
     expect(title is not None and title.clean() == f"{cv.name} · {cv.tagline}", "title is not built from main.tex")
     # A JSON-LD that does not parse, or whose fields have the wrong shape, fails by name rather than raising.
@@ -411,8 +413,8 @@ def check_page(page: str, cv: CV, sitemap: str) -> list[str]:
         ld = {}
     canonical = [l.attrs.get("href") for l in head.find_all("link") if "canonical" in l.attrs.get("rel", "").lower().split()]
     expect(canonical == [SITE], f"canonical is not the site root, once: {canonical}")
-    expect(metas.get("og:url") == SITE, "og:url is not the site root")
-    expect(metas.get("og:image") == SITE + "og.png", "og:image is not the site's og.png")
+    expect(props.get("og:url") == SITE, "og:url is not the site root")
+    expect(props.get("og:image") == SITE + "og.png", "og:image is not the site's og.png")
     expect(ld.get("url") == SITE, "JSON-LD url is not the site root")
     expect(ld.get("@type") == "Person" and ld.get("@context") == "https://schema.org", "JSON-LD is not a schema.org Person")
     expect(ld.get("name") == cv.name, "JSON-LD name differs")
