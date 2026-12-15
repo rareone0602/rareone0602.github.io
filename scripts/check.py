@@ -257,7 +257,7 @@ def macro_calls(src: str, names: list[str]) -> list[tuple[str, list[str]]]:
     for m in re.finditer(r"\\(" + "|".join(names) + r")(?![a-zA-Z])", src):
         i, args = m.end(), []
         for _ in range(counts[m.group(1)]):
-            while src[i] in " \t\n":
+            while i < len(src) and src[i] in " \t\n":
                 i += 1
             arg, i = braced(src, i)
             args.append(arg)
@@ -743,14 +743,19 @@ def self_test(cv: CV, page: str, sitemap: str) -> int:
     miss, _ = probe(raises, page, lambda s: s + " ", "publication 1: title differs")
     print(("MISSED " if miss else "caught ") + "harness: a check that raises, naming the reason, counts as a miss")
     bad, total = bad + miss, total + 1
-    # main.tex's parser refuses an argument that does not open with a brace, under python3 -O as well.
-    try:
-        braced("x{a}", 0)
-        refused = False
-    except TexError:
-        refused = True
-    print(("caught " if refused else "MISSED ") + "main.tex: an argument that does not open with a brace is refused")
-    bad, total = bad + (not refused), total + 1
+    # main.tex's parser refuses a malformed argument with a TexError, under python3 -O as well; any other
+    # exception is a crash, and a miss.
+    for name, attempt in [("an argument that does not open with a brace", lambda: braced("x{a}", 0)),
+                          ("a macro that the file ends before its argument", lambda: macro_calls("\\section", ["section"]))]:
+        try:
+            attempt()
+            refused = False
+        except TexError:
+            refused = True
+        except Exception:  # noqa: BLE001
+            refused = False
+        print(("caught " if refused else "MISSED ") + f"main.tex: {name} is refused")
+        bad, total = bad + (not refused), total + 1
     print(f"{total - bad}/{total} mutations caught, each for its stated reason")
     return 1 if bad else 0
 
