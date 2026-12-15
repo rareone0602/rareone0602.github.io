@@ -128,6 +128,16 @@ MUTATIONS = [
      lambda s: s.replace('<li><a href="cv.pdf" type="application/pdf">cv (pdf)</a></li>', '<li><a href="" type="application/pdf">cv (pdf)</a></li>')),
     ("redirect with a meta refresh", "a meta refresh sends the reader",
      lambda s: s.replace("</head>", '<meta http-equiv="refresh" content="0; url=https://example.org/">\n</head>')),
+    # A head that does not parse, or has the wrong shape, fails by name rather than raising.
+    ("drop the title", "title is not built from main.tex", lambda s: re.sub(r"<title>.*?</title>\n", "", s)),
+    ("break the JSON-LD's syntax", "JSON-LD is not valid JSON", lambda s: s.replace('"@type": "Person",', '"@type": "Person",,')),
+    ("wrap the JSON-LD in a list", "JSON-LD is not an object: list",
+     lambda s: s.replace('<script type="application/ld+json">\n{', '<script type="application/ld+json">\n[{').replace("  ]\n}\n</script>", "  ]\n}]\n</script>")),
+    ("give the affiliation as a string", "JSON-LD affiliation differs",
+     lambda s: s.replace('"affiliation": { "@type": "CollegeOrUniversity", "name": "Nanyang Technological University" }', '"affiliation": "Nanyang Technological University"')),
+    ("give alumniOf as one object", "JSON-LD alumniOf differs", lambda s: re.sub(r'"alumniOf": \[\n\s*(\{[^}]*\}),\n[^\]]*\]', r'"alumniOf": \1', s)),
+    ("give an alumnus as a string", "JSON-LD alumniOf differs",
+     lambda s: s.replace('{ "@type": "CollegeOrUniversity", "name": "National Taiwan University" }', '"National Taiwan University"')),
 ]
 
 # site.css sets a face in its one .print .tail rule, read with its comments stripped, and nowhere else.

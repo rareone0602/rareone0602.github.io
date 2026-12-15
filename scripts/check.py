@@ -500,10 +500,20 @@ def check_page(page: str, cv: CV, sitemap: str) -> list[str]:
            "meta description is not built from main.tex")
     expect(metas.get("og:description") == f"{cv.tagline}.", "og:description is not main.tex's line under the name")
     expect(metas.get("og:title") == cv.name, "og:title is not the name")
-    expect(head.find("title").clean() == f"{cv.name} · {cv.tagline}", "title is not built from main.tex")
+    title = head.find("title")
+    expect(title is not None and title.clean() == f"{cv.name} · {cv.tagline}", "title is not built from main.tex")
+    # A JSON-LD that does not parse, or whose fields have the wrong shape, fails by name rather than raising.
     ld_scripts = [n for n in head.find_all("script") if n.attrs.get("type") == "application/ld+json"]
     expect(len(ld_scripts) == 1, "head must hold exactly one application/ld+json script")
-    ld = json.loads(ld_scripts[0].text()) if ld_scripts else {}
+    ld = {}
+    if ld_scripts:
+        try:
+            ld = json.loads(ld_scripts[0].text())
+        except json.JSONDecodeError as e:
+            f.append(f"JSON-LD is not valid JSON: {e}")
+    if not isinstance(ld, dict):
+        f.append(f"JSON-LD is not an object: {type(ld).__name__}")
+        ld = {}
     canonical = [l.attrs.get("href") for l in head.find_all("link") if "canonical" in l.attrs.get("rel", "").lower().split()]
     expect(canonical == [SITE], f"canonical is not the site root, once: {canonical}")
     expect(metas.get("og:url") == SITE, "og:url is not the site root")
@@ -514,8 +524,10 @@ def check_page(page: str, cv: CV, sitemap: str) -> list[str]:
     expect(ld.get("jobTitle") == cv.tagline.split(",")[0], "JSON-LD jobTitle differs")
     expect(ld.get("email") == next(u for u, _ in cv.contacts if u.startswith("mailto:")), "JSON-LD email differs")
     expect(ld.get("sameAs") == [u for u, _ in cv.contacts if u.startswith("https://")], "JSON-LD sameAs differs")
-    expect(ld.get("affiliation", {}).get("name") == cv.education[0]["what"], "JSON-LD affiliation differs")
-    expect([a["name"] for a in ld.get("alumniOf", [])] == [e["what"] for e in cv.education[1:]], "JSON-LD alumniOf differs")
+    affiliation, alumni = ld.get("affiliation"), ld.get("alumniOf")
+    expect(isinstance(affiliation, dict) and affiliation.get("name") == cv.education[0]["what"], "JSON-LD affiliation differs")
+    expect(isinstance(alumni, list) and all(isinstance(a, dict) for a in alumni)
+           and [a.get("name") for a in alumni] == [e["what"] for e in cv.education[1:]], "JSON-LD alumniOf differs")
 
     # 5. The head's stylesheets and preloads, links, fragments and times. Both faces are preloaded the way
     # @font-face fetches a font, with anonymous CORS, or the browser downloads each twice.
