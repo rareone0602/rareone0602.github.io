@@ -53,7 +53,9 @@ class TreeBuilder(HTMLParser):
         self.cur = self.root
 
     def handle_starttag(self, tag, attrs):
-        node = Node(tag, {k: (v or "") for k, v in attrs}, parent=self.cur)
+        node = Node(tag, {}, parent=self.cur)
+        for k, v in attrs:  # A repeated attribute is a parse error, and the browser keeps the first.
+            node.attrs.setdefault(k, v or "")
         self.cur.children.append(node)
         if tag not in VOID:
             self.cur = node
