@@ -213,6 +213,17 @@ def tail_of(p: Node):
     return last if isinstance(last, Node) and last.tag == "span" and "tail" in last.classes() else None
 
 
+def srcset_urls(value: str) -> list[str]:
+    """The URL of each image candidate in a srcset, split as the HTML standard splits them. Past any whitespace
+    and commas, a URL runs to the next whitespace and may hold commas; trailing commas end it and its candidate,
+    and otherwise the candidate's descriptors run to the next comma outside parentheses."""
+    urls, i = [], 0
+    while m := re.compile(r"[ \t\n\f\r,]*([^ \t\n\f\r,][^ \t\n\f\r]*)").match(value, i):
+        urls.append(m.group(1).rstrip(","))
+        i = m.end() if m.group(1).endswith(",") else re.compile(r"(?:[^,(]|\([^)]*\)?)*").match(value, m.end()).end()
+    return urls
+
+
 # ---------------------------------------------------------------- the CV source
 
 def detex(s: str) -> str:
@@ -568,13 +579,15 @@ def check_page(page: str, cv: CV, sitemap: str) -> list[str]:
         target = next((h for h in body.find_all("h2") if "#" + h.attrs.get("id", "") == a.attrs.get("href")), None)
         expect(target is not None and target.clean() == a.clean(), f"contents link {a.clean()!r} does not lead to its heading")
     # Every address the page can open or load is checked: its href and its src, both where an element has
-    # both, and each candidate in a srcset. An address that starts with // is another host's, however like a
-    # local path it reads, and a meta refresh would send the reader to an address the page never links.
+    # both, and each candidate in a srcset, whose URLs may hold commas. A srcset with no candidate counts as
+    # an empty address. An address that starts with // is another host's, however like a local path it
+    # reads, and a meta refresh would send the reader to an address the page never links.
     expect(not any(m.attrs.get("http-equiv", "").lower() == "refresh" for m in root.find_all("meta")),
            "a meta refresh sends the reader to an address the page does not link")
     for n in root.walk():
         urls = [n.attrs[a] for a in ("href", "src") if a in n.attrs]
-        urls += [c.split()[0] for c in n.attrs.get("srcset", "").split(",") if c.strip()]
+        if "srcset" in n.attrs:
+            urls += srcset_urls(n.attrs["srcset"]) or [""]
         for url in urls:
             if not url:
                 f.append(f"an empty address on <{n.tag}>")
