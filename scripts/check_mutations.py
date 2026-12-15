@@ -143,6 +143,8 @@ MUTATIONS = [
     ("give an image an empty srcset", "an empty address on <img>", lambda s: s.replace("</footer>", '<img srcset="">\n</footer>')),
     ("give a link an empty address", "an empty address on <a>",
      lambda s: s.replace('<li><a href="cv.pdf" type="application/pdf">cv (pdf)</a></li>', '<li><a href="" type="application/pdf">cv (pdf)</a></li>')),
+    ("move relative addresses with a base", "a <base> moves every relative address",
+     lambda s: s.replace("<head>\n", '<head>\n<base href="https://openfontlicense.org/">\n', 1)),
     ("redirect with a meta refresh", "a meta refresh sends the reader",
      lambda s: s.replace("</head>", '<meta http-equiv="refresh" content="0; url=https://example.org/">\n</head>')),
     # A head that does not parse, or has the wrong shape, fails by name rather than raising.
