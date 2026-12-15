@@ -11,7 +11,7 @@ VOID = {"meta", "link", "br", "img", "input", "hr", "source", "area", "base", "c
 
 def tokens(value: str) -> set:
     """A space-separated attribute's tokens. HTML splits them on ASCII whitespace only, so a no-break space
-    joins its neighbours into one token."""
+    joins its neighbors into one token."""
     return set(re.split(r"[ \t\n\f\r]+", value)) - {""}
 
 

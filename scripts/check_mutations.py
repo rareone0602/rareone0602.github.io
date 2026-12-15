@@ -132,7 +132,7 @@ MUTATIONS = [
      lambda s: s.replace("</footer>", '<img srcset="https://example.org/x.png 2x" alt="">\n</footer>')),
     ("move the description to a property", "meta description is not built from main.tex",
      lambda s: s.replace('<meta name="description"', '<meta name="foo" property="description"', 1)),
-    ("capitalise og:title's property", "og:title is not the name", lambda s: s.replace('<meta property="og:title"', '<meta property="og:Title"', 1)),
+    ("capitalize og:title's property", "og:title is not the name", lambda s: s.replace('<meta property="og:title"', '<meta property="og:Title"', 1)),
     ("give og:title as a name", "og:title is not the name", lambda s: s.replace('<meta property="og:title"', '<meta name="og:title"', 1)),
     ("repeat og:title in a repeated attribute", "the head repeats meta ['og:title']",
      lambda s: s.replace("<head>\n", '<head>\n<meta property="og:title" property="foo" content="wrong">\n', 1)),
