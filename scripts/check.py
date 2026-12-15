@@ -486,8 +486,15 @@ def check_page(page: str, cv: CV, sitemap: str) -> list[str]:
                 continue
             f.append(f"text not in main.tex or the chrome list: {t!r}")
 
-    # 4. Metadata.
-    metas = {m.attrs.get("name") or m.attrs.get("property"): m.attrs.get("content", "") for m in head.find_all("meta")}
+    # 4. Metadata. Each meta name or property, compared without case as browsers compare names, appears once,
+    # and so does the canonical link: a reader of the head takes one of a repeated pair, and not always the
+    # one checked.
+    meta_pairs = [((m.attrs.get("name") or m.attrs.get("property")).lower(), m.attrs.get("content", ""))
+                  for m in head.find_all("meta") if m.attrs.get("name") or m.attrs.get("property")]
+    meta_keys = [k for k, _ in meta_pairs]
+    repeated = sorted({k for k in meta_keys if meta_keys.count(k) > 1})
+    expect(not repeated, f"the head repeats meta {repeated}")
+    metas = dict(meta_pairs)
     interests_lc = cv.interests[0].lower() + cv.interests[1:]
     expect(metas.get("description") == f"{cv.name}, {cv.tagline}. Research interests: {interests_lc}",
            "meta description is not built from main.tex")
@@ -497,8 +504,8 @@ def check_page(page: str, cv: CV, sitemap: str) -> list[str]:
     ld_scripts = [n for n in head.find_all("script") if n.attrs.get("type") == "application/ld+json"]
     expect(len(ld_scripts) == 1, "head must hold exactly one application/ld+json script")
     ld = json.loads(ld_scripts[0].text()) if ld_scripts else {}
-    links = {l.attrs.get("rel"): l.attrs.get("href") for l in head.find_all("link")}
-    expect(links.get("canonical") == SITE, "canonical is not the site root")
+    canonical = [l.attrs.get("href") for l in head.find_all("link") if "canonical" in l.attrs.get("rel", "").lower().split()]
+    expect(canonical == [SITE], f"canonical is not the site root, once: {canonical}")
     expect(metas.get("og:url") == SITE, "og:url is not the site root")
     expect(metas.get("og:image") == SITE + "og.png", "og:image is not the site's og.png")
     expect(ld.get("url") == SITE, "JSON-LD url is not the site root")

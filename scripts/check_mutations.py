@@ -110,6 +110,15 @@ MUTATIONS = [
      lambda s: s.replace(TAIL_2 + '<a href="https://github.com/rareone0602/BMVC-shadow" data-print-url>code</a></span></p>', 'Core module of the BMVC 2023 paper</p>\n      <a href="https://github.com/rareone0602/BMVC-shadow" data-print-url>code</a>')),
     ("link a project's name", "projects 1: holds more than a name, a description and its tail: '<a> Sampling Demons'",
      lambda s: s.replace('<p class="title print">Sampling Demons</p>', '<p class="title print"><a href="https://github.com/rareone0602/demon">Sampling Demons</a></p>')),
+    # The head names each piece of metadata once, so a second copy cannot stand in front of the checked one.
+    ("add a description before the real one", "the head repeats meta ['description']",
+     lambda s: s.replace('<meta name="description"', '<meta name="description" content="Winner of a best paper award.">\n<meta name="description"', 1)),
+    ("add a description in capitals", "the head repeats meta ['description']",
+     lambda s: s.replace('<meta name="description"', '<meta name="DESCRIPTION" content="Winner of a best paper award.">\n<meta name="description"', 1)),
+    ("add an og:description before the real one", "the head repeats meta ['og:description']",
+     lambda s: s.replace('<meta property="og:description"', '<meta property="og:description" content="Winner of a best paper award.">\n<meta property="og:description"', 1)),
+    ("add a canonical before the real one", "canonical is not the site root, once",
+     lambda s: s.replace('<link rel="canonical"', '<link rel="canonical" href="https://rareone0602.github.io/og.png">\n<link rel="canonical"', 1)),
 ]
 
 # site.css sets a face in its one .print .tail rule, read with its comments stripped, and nowhere else.
