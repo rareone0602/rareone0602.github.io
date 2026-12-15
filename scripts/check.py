@@ -504,9 +504,9 @@ def check_page(page: str, cv: CV, sitemap: str) -> list[str]:
 
     # 4. Metadata. Each meta name or property, compared without case as browsers compare names, appears once,
     # and so does the canonical link: a reader of the head takes one of a repeated pair, and not always the
-    # one checked.
-    meta_pairs = [((m.attrs.get("name") or m.attrs.get("property")).lower(), m.attrs.get("content", ""))
-                  for m in head.find_all("meta") if m.attrs.get("name") or m.attrs.get("property")]
+    # one checked. A meta that carries both a name and a property is read under each.
+    meta_pairs = [(m.attrs[a].lower(), m.attrs.get("content", ""))
+                  for m in head.find_all("meta") for a in ("name", "property") if m.attrs.get(a)]
     meta_keys = [k for k, _ in meta_pairs]
     repeated = sorted({k for k in meta_keys if meta_keys.count(k) > 1})
     expect(not repeated, f"the head repeats meta {repeated}")
