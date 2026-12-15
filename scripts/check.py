@@ -94,6 +94,10 @@ MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split()
 VOID = {"meta", "link", "br", "img", "input", "hr", "source", "area", "base", "col", "wbr"}
 
 
+class TexError(ValueError):
+    """main.tex holds something its parser cannot read."""
+
+
 # ---------------------------------------------------------------- the page as a tree
 
 @dataclass
@@ -225,13 +229,14 @@ def detex(s: str) -> str:
 
 def braced(src: str, i: int) -> tuple[str, int]:
     """Returns the brace-delimited group starting at src[i] and the index after it."""
-    assert src[i] == "{", src[i:i + 20]
+    if src[i:i + 1] != "{":
+        raise TexError(f"expected a braced argument at {src[i:i + 20]!r}")
     depth = 0
     for j in range(i, len(src)):
         depth += {"{": 1, "}": -1}.get(src[j], 0)
         if depth == 0:
             return src[i + 1:j], j + 1
-    raise ValueError("unbalanced braces")
+    raise TexError(f"unbalanced braces from {src[i:i + 20]!r}")
 
 
 def macro_calls(src: str, names: list[str]) -> list[tuple[str, list[str]]]:
@@ -720,6 +725,14 @@ def self_test(cv: CV, page: str, sitemap: str) -> int:
     miss, _ = probe(raises, page, lambda s: s + " ", "publication 1: title differs")
     print(("MISSED " if miss else "caught ") + "harness: a check that raises, naming the reason, counts as a miss")
     bad, total = bad + miss, total + 1
+    # main.tex's parser refuses an argument that does not open with a brace, under python3 -O as well.
+    try:
+        braced("x{a}", 0)
+        refused = False
+    except TexError:
+        refused = True
+    print(("caught " if refused else "MISSED ") + "main.tex: an argument that does not open with a brace is refused")
+    bad, total = bad + (not refused), total + 1
     print(f"{total - bad}/{total} mutations caught, each for its stated reason")
     return 1 if bad else 0
 
@@ -729,7 +742,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--self-test", action="store_true",
                         help="plant known mistakes in the page and site.css, and confirm that each is caught")
     args = parser.parse_args(argv)
-    cv = load_cv()
+    try:
+        cv = load_cv()
+    except TexError as e:
+        print(f"check.py: main.tex: {e}", file=sys.stderr)
+        return 1
     page = (ROOT / "index.html").read_text()
     sitemap = (ROOT / "sitemap.xml").read_text()
     if args.self_test:
