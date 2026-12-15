@@ -43,7 +43,9 @@ abbreviated --self-test among them.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime
+import io
 import json
 import os
 import re
@@ -636,26 +638,26 @@ def self_test(cv: CV, page: str, sitemap: str) -> int:
             refused = False
         print(("caught " if refused else "MISSED ") + f"main.tex: {name} is refused")
         bad, total = bad + (not refused), total + 1
-    # The command line takes its option spelled out: an abbreviation or a typo is left unparsed, and
-    # parse_args refuses what is left with exit 2.
-    for arg in ("--self", "--selftest"):
-        refused = arg_parser().parse_known_args([arg])[1] == [arg]
-        print(("caught " if refused else "MISSED ") + f"command line: {arg} is refused")
-        bad, total = bad + (not refused), total + 1
+    # main refuses a mistyped option and an abbreviated one with exit 2, and runs no check. The abbreviation
+    # probed is --he, for --help: an accepted --self would run this self-test again, inside itself.
+    for arg in ("--selftest", "--he"):
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            try:
+                code = main([arg])
+            except SystemExit as e:
+                code = e.code
+        print(("caught " if code == 2 else "MISSED ") + f"command line: {arg} is refused")
+        bad, total = bad + (code != 2), total + 1
     print(f"{total - bad}/{total} mutations caught, each for its stated reason")
     return 1 if bad else 0
 
 
-def arg_parser() -> argparse.ArgumentParser:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Check the homepage against the CV's main.tex, record by record.",
                                      allow_abbrev=False)
     parser.add_argument("--self-test", action="store_true",
                         help="plant known mistakes in the page and site.css, and confirm that each is caught")
-    return parser
-
-
-def main(argv: list[str] | None = None) -> int:
-    args = arg_parser().parse_args(argv)
+    args = parser.parse_args(argv)
     try:
         cv = load_cv()
     except TexError as e:
