@@ -36,7 +36,8 @@ The CV repository (~/Research/cv, or $CV_DIR) is only read. The checks are:
 `check.py --self-test` mutates the page and site.css in known ways (check_mutations.py lists them) and
 confirms that each mutation fails, and fails for its stated reason. A mutation that changes nothing, or
 a check that raises, is a miss.
-Exit status is 0 when every check passes, 1 otherwise, and 2 for an argument it does not know.
+Exit status is 0 when every check passes, 1 otherwise, and 2 for an argument it does not know, an
+abbreviated --self-test among them.
 """
 
 from __future__ import annotations
@@ -756,15 +757,26 @@ def self_test(cv: CV, page: str, sitemap: str) -> int:
             refused = False
         print(("caught " if refused else "MISSED ") + f"main.tex: {name} is refused")
         bad, total = bad + (not refused), total + 1
+    # The command line takes its option spelled out: an abbreviation or a typo is left unparsed, and
+    # parse_args refuses what is left with exit 2.
+    for arg in ("--self", "--selftest"):
+        refused = arg_parser().parse_known_args([arg])[1] == [arg]
+        print(("caught " if refused else "MISSED ") + f"command line: {arg} is refused")
+        bad, total = bad + (not refused), total + 1
     print(f"{total - bad}/{total} mutations caught, each for its stated reason")
     return 1 if bad else 0
 
 
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Check the homepage against the CV's main.tex, record by record.")
+def arg_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description="Check the homepage against the CV's main.tex, record by record.",
+                                     allow_abbrev=False)
     parser.add_argument("--self-test", action="store_true",
                         help="plant known mistakes in the page and site.css, and confirm that each is caught")
-    args = parser.parse_args(argv)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = arg_parser().parse_args(argv)
     try:
         cv = load_cv()
     except TexError as e:
